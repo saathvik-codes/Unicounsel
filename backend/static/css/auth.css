@@ -144,4 +144,4 @@
 }
 
 /* The sign-in artwork was drawn for a dark page; turn it light until new light artwork replaces it */
-.slide img { filter: invert(1) hue-rotate(180deg); mix-blend-mode: multiply; }
+.slide img { filter: invert(1) hue-rotate(180deg); }

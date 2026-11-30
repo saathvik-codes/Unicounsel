@@ -1845,5 +1845,26 @@ def get_profile_stats():
         favorites_count = 0
         scholarships_with_unis = 0
     
+    # How complete the profile is: account details plus the twelve profile questions
+    profile_complete = 0
+    profile_items = 0
+
+    if user:
+        profile_items += 3
+        profile_complete += sum(1 for key in ('username', 'email', 'first_name') if user.get(key))
+
+    if answers:
+        profile_items += 12
+        profile_complete += 12
+
+    profile_percentage = int((profile_complete / max(profile_items, 1)) * 100) if profile_items > 0 else 0
+
+    return jsonify({
+        'perfect_matches': perfect_matches,
+        'saved_universities': favorites_count,
+        'scholarships_found': scholarships_with_unis,
+        'profile_complete': profile_percentage,
+        'user_joined': user.get('created_at') if user else 'Just now'
+    })
 
 

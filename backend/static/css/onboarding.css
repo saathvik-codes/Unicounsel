@@ -122,3 +122,6 @@ canvas { display: none; }
 .stage-nav a { color: var(--muted, #64748b); text-decoration: none; }
 .stage-nav a:hover { color: var(--ink, #0f172a); text-decoration: underline; }
 .stage-nav span { display: flex; gap: 1.25rem; }
+
+/* Artwork was drawn with off-white lines for a dark page. Until light artwork replaces it, flip it so it reads on a light page. */
+img[src*="illustrations/uc-"] { filter: invert(1) hue-rotate(180deg); }

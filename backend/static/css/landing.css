@@ -77,3 +77,6 @@ h2 { font-size: clamp(1.6rem, 2.6vw, 2.2rem); margin-bottom: 2rem; }
 .foot nav { display: flex; gap: 1.25rem; }
 .foot nav a { color: var(--muted); text-decoration: none; font-weight: 600; font-size: .92rem; }
 .foot nav a:hover { color: var(--ink); }
+
+/* Artwork was drawn with off-white lines for a dark page. Until light artwork replaces it, flip it so it reads on a light page. */
+img[src*="illustrations/uc-"] { filter: invert(1) hue-rotate(180deg); }

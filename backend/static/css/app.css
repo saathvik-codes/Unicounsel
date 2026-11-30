@@ -97,3 +97,12 @@ h3 { font-weight: 600; }
 /* Flatter surfaces */
 .card { box-shadow: none; border-radius: 12px; }
 .btn-primary, button.btn-primary { border-radius: 999px; }
+
+/* Contrast fixes found by the audit */
+#sidebar nav .text-xs, #sidebar .text-xs { color: #64748b; }
+.btn-save, button.btn-save { background: var(--uc-accent); color: #fff; border: 1px solid var(--uc-accent); }
+.btn-save:hover { background: var(--uc-accent-dark); }
+.security-status { color: #475569; }
+
+/* Artwork was drawn with off-white lines for a dark page. Until light artwork replaces it, flip it so it reads on a light page. */
+img[src*="illustrations/uc-"] { filter: invert(1) hue-rotate(180deg); }
