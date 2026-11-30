@@ -17,7 +17,7 @@
 <body>
   <main class="auth">
     <section class="auth-form">
-      <a class="brand" href="{{ url_for('landing') }}">UniCounsel</a>
+      <div class="topline"><a class="brand" href="{{ url_for('landing') }}">UniCounsel</a><a class="back" href="{{ url_for('landing') }}">&larr; Back to home</a></div>
       <div class="panel">
         {% with messages = get_flashed_messages(with_categories=true) %}
           {% for category, message in messages %}

@@ -285,6 +285,8 @@ def landing():
 
 @app.route('/login', methods=['GET', 'POST'])
 def login():
+    if request.method == 'GET' and 'user_id' in session:
+        return redirect(url_for('dashboard'))
     if request.method == 'POST':
         email = request.form.get('email', '').strip()
         password = request.form.get('password', '')
@@ -317,7 +319,14 @@ def login():
                 # Check if onboarding is already completed
                 answers = get_onboarding_answers(user['id'])
                 if answers and answers.get('completed') == 1:
-                    # User has completed onboarding, go to dashboard
+                    # Back to the page they were trying to open, if it is on this site
+                    dest = request.args.get('next') or request.form.get('next') or ''
+                    from urllib.parse import urlparse
+                    parts = urlparse(dest)
+                    if dest and not parts.netloc and dest.startswith('/') and not dest.startswith('//'):
+                        return redirect(dest)
+                    if parts.netloc == request.host:
+                        return redirect(parts.path + (('?' + parts.query) if parts.query else ''))
                     return redirect(url_for('dashboard'))
                 # User hasn't completed onboarding yet
                 return redirect(url_for('check_onboarding'))

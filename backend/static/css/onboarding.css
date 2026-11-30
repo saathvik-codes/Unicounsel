@@ -117,3 +117,8 @@ canvas { display: none; }
 
 .split-aside { overflow: hidden; }
 .aside-art { transform: scale(1.5); transform-origin: center; }
+
+.stage-nav { position: absolute; top: 1rem; left: 1.5rem; right: 1.5rem; z-index: 5; display: flex; justify-content: space-between; gap: 1rem; font-size: .88rem; font-weight: 600; }
+.stage-nav a { color: var(--muted, #64748b); text-decoration: none; }
+.stage-nav a:hover { color: var(--ink, #0f172a); text-decoration: underline; }
+.stage-nav span { display: flex; gap: 1.25rem; }
