@@ -58,7 +58,7 @@
         body.innerHTML = `
             <div class="two">
                 <div class="space-y-6">
-                    ${w && w.image ? `<img src="${esc(w.image)}" alt="${esc(p.university.name)}" class="max-h-96 w-full rounded-xl border border-border object-cover" loading="lazy">` : ''}
+                    <div id="hero">${w && w.image ? `<img src="${esc(w.image)}" alt="${esc(p.university.name)}" class="max-h-96 w-full rounded-xl border border-border object-cover" loading="lazy">` : ''}</div>
                     <div class="box"><h2 class="mb-2 text-xl font-bold">About</h2><p class="text-[0.97rem] leading-relaxed">${w && w.extract ? esc(w.extract) : 'No description was found for this university.'}</p>
                         ${w && w.url ? `<p class="mt-2 text-xs text-muted">From <a href="${esc(w.url)}" target="_blank" rel="noopener">Wikipedia</a>, available under CC BY-SA.</p>` : ''}</div>
                     ${facts.length ? `<dl class="facts">${facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>` : ''}
@@ -69,6 +69,7 @@
                     ${p.university.price_level ? `<div class="box"><h2 class="mb-2 text-xl font-bold">Cost of living</h2><p class="text-sm">Everyday costs in ${esc(p.university.country)} run at <b>${Math.round(p.university.price_level)}%</b> of US levels (World Bank).</p></div>` : ''}
                 </div>
             </div>`;
+        if (!(w && w.image)) fetch(`/api/university/${uid}/gallery`).then((r) => r.json()).then((g) => { const ph = (g.photos || [])[0]; if (ph) document.getElementById('hero').innerHTML = `<figure><img src="${esc(ph.thumb)}" alt="${esc(ph.title)}" class="max-h-96 w-full rounded-xl border border-border object-cover"><figcaption class="mt-1 text-xs text-muted">${esc(ph.title)} &middot; ${esc(ph.author)} &middot; ${esc(ph.license)}</figcaption></figure>`; }).catch(() => {});
         if (!(c && (c.tuition || c.total)) && /^I\d+$/.test(uid)) feeLookup(p);
     }
 

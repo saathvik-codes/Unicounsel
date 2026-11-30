@@ -1676,6 +1676,8 @@ def api_university_profile(uid):
     if not uni:
         return jsonify({'error': 'Unknown university'}), 404
     wiki = _cached(f'wiki|{uni["name"]}', lambda: media.wikipedia(uni['name']))
+    if wiki and re.search(r'logo|coat|arms|seal|crest|shield|emblem|wordmark', wiki.get('image') or '', re.I):
+        wiki = {**wiki, 'image': None}  # a crest is not a photo of the place
     facts = _cached(f'facts|{(wiki or {}).get("wikidata")}', lambda: media.facts((wiki or {}).get('wikidata'))) if wiki else {}
     r = uni.pop('record', None)
     perks, costs = [], None
