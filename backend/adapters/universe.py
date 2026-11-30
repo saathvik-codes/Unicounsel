@@ -11,6 +11,17 @@ from concurrent.futures import ThreadPoolExecutor
 from . import cache
 
 UA = "UniCounsel/1.0 (student planning tool)"
+import re
+
+UNIVERSITY = re.compile(r"versit|college|hochschule|polytechn|politecn|école|ecole|fachhochschule|institute of technology|institut national|universidad|università", re.I)
+NOT_UNIVERSITY = re.compile(r"cent(er|re)|laborator|hospital|clinic|foundation|ministry|police|polizei|max planck|fraunhofer|helmholtz|leibniz|academy of sciences|research institute|institut f", re.I)
+
+
+def is_university(name):
+    """OpenAlex files research centres and hospitals under education too. A student applies to a university or college."""
+    return bool(UNIVERSITY.search(name or "")) and not NOT_UNIVERSITY.search(name or "")
+
+
 SELECT = "id,display_name,country_code,geo,homepage_url,works_count,cited_by_count,topics"
 
 
@@ -44,7 +55,7 @@ def _fetch(code):
         with ThreadPoolExecutor(max_workers=6) as pool:
             for r in pool.map(lambda p: _page(code, p), range(2, pages + 1)):
                 rows.extend(r["results"])
-    return {"total": total, "results": [_shape(i) for i in rows]}
+    return {"total": total, "results": [u for u in (_shape(i) for i in rows) if is_university(u["name"])]}
 
 
 def country(code):
