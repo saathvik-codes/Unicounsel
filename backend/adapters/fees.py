@@ -110,7 +110,7 @@ def _amounts(text, page_url):
             continue
         start, end = max(0, m.start() - 140), min(len(text), m.end() + 100)
         window = text[start:end]
-        if not WORDS.search(window) or AWARD.search(window) or not re.search(r"tuition|fees?|per (year|semester|term)", window, re.I):
+        if not WORDS.search(window) or AWARD.search(window) or not re.search(r"tuition|\bfees?\b|per (year|semester|term)", window, re.I):
             continue
         score = (3 if "international" in window.lower() else 0) + (2 if re.search(r"tuition", window, re.I) else 0) + (1 if re.search(r"per (year|annum|semester|term)|annual|a year|/year", window, re.I) else 0)
         if score < 2:
@@ -175,7 +175,7 @@ def website(url):
         if not got:
             continue
         text = _text(got[1])
-        if re.search(r"(no tuition fees|tuition[- ]free|free of tuition|do not charge tuition)", text, re.I):
+        if re.search(r"\b(no tuition fees|tuition[- ]free|free of tuition|do not charge tuition)\b", text, re.I):
             free = True
         items.extend(_amounts(text, got[0]))
         if items:

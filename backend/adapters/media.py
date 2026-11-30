@@ -37,7 +37,7 @@ def wikipedia(name):
             "url": ((s.get("content_urls") or {}).get("desktop") or {}).get("page"), "wikidata": s.get("wikibase_item")}
 
 
-ARCHIVAL = re.compile(r"protest|encampment|camp|demolition|palestin|israel|riot|police|strike|arrest|vigil|accident|fire|funeral|archive|histor|19[0-9]{2}s?|18[0-9]{2}|vintage|old photo|postcard|aerial view from|fonds", re.I)
+ARCHIVAL = re.compile(r"protest|encampment|\bcamp\b|demolition|palestin|israel|riot|police|strike|arrest|vigil|accident|fire\b|funeral|archive|histor|19[0-9]{2}s?\b|18[0-9]{2}|vintage|old photo|postcard|aerial view from|\bfonds\b", re.I)
 
 
 def _year(meta, info):
