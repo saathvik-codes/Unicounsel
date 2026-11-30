@@ -123,99 +123,72 @@
         </button>
         
         {% block dashboard_content %}
-        <!-- Dashboard Overview -->
-        <div class="space-y-8">
-            <!-- Header -->
-            <div>
-                <h1 class="text-4xl font-bold mb-2">
-                    Welcome back, {{ user.username|title if user else 'Student' }}!
-                </h1>
-                <p class="text-muted">
-                    <span id="total-matches-text">Loading your university matches...</span>
-                </p>
-            </div>
-            
-            <!-- Stats Cards -->
-            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-                <div class="card glow-border">
-                    <div class="flex items-center justify-between mb-4">
-                        <h3 class="text-muted text-sm font-medium">Total Matches</h3>
-                        <i class="fas fa-university text-primary text-xl"></i>
-                    </div>
-                    <p class="text-3xl font-bold" id="stat-total-matches">...</p>
-                    <p class="text-xs text-muted mt-2">Universities</p>
+        <div id="dash-root" class="mx-auto max-w-6xl space-y-8">
+            <header class="flex flex-wrap items-end justify-between gap-3">
+                <div>
+                    <h1 class="text-3xl font-bold md:text-4xl">Welcome back, {{ user.username|title if user else 'Student' }}</h1>
+                    <p class="mt-1 text-muted" id="dash-sub">Loading your matches...</p>
                 </div>
-                
-                <div class="card glow-border">
-                    <div class="flex items-center justify-between mb-4">
-                        <h3 class="text-muted text-sm font-medium">Top Matches</h3>
-                        <i class="fas fa-star text-yellow-500 text-xl"></i>
+                <a href="/perfect-matches" class="btn-primary text-sm">See all matches <i class="fas fa-arrow-right ml-2"></i></a>
+            </header>
+
+            <dl class="grid grid-cols-2 gap-x-8 gap-y-5 lg:grid-cols-5" id="dash-stats">
+                <div class="dash-stat"><dt>Matched universities</dt><dd data-k="matches">-</dd></div>
+                <div class="dash-stat"><dt>Strong matches (80%+)</dt><dd data-k="strong">-</dd></div>
+                <div class="dash-stat"><dt>Average match</dt><dd data-k="average_score">-</dd></div>
+                <div class="dash-stat"><dt>Saved</dt><dd data-k="favorites">-</dd></div>
+                <div class="dash-stat"><dt>With scholarships</dt><dd data-k="with_scholarships">-</dd></div>
+            </dl>
+
+            <div class="grid gap-8 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
+                <section aria-labelledby="top-h">
+                    <h2 id="top-h" class="mb-3 text-xl font-bold">Your top matches</h2>
+                    <div id="top-matches-container" class="divide-y divide-border rounded-xl border border-border bg-card">
+                        <div class="py-12 text-center text-muted"><i class="fas fa-spinner fa-spin mb-3 text-3xl text-primary"></i><p>Loading your top matches...</p></div>
                     </div>
-                    <p class="text-3xl font-bold" id="stat-top-matches">...</p>
-                    <p class="text-xs text-muted mt-2">80%+ Match Score</p>
-                </div>
-                
-                <div class="card glow-border">
-                    <div class="flex items-center justify-between mb-4">
-                        <h3 class="text-muted text-sm font-medium">Favorites</h3>
-                        <i class="fas fa-heart text-red-500 text-xl"></i>
-                    </div>
-                    <p class="text-3xl font-bold" id="stat-favorites">...</p>
-                    <p class="text-xs text-muted mt-2">Saved</p>
-                </div>
-                
-                <div class="card glow-border">
-                    <div class="flex items-center justify-between mb-4">
-                        <h3 class="text-muted text-sm font-medium">Shortlisted</h3>
-                        <i class="fas fa-list text-green-500 text-xl"></i>
-                    </div>
-                    <p class="text-3xl font-bold" id="stat-shortlisted">...</p>
-                    <p class="text-xs text-muted mt-2">Ready to Apply</p>
+                </section>
+
+                <div class="space-y-8">
+                    <section aria-labelledby="steps-h">
+                        <h2 id="steps-h" class="mb-3 text-xl font-bold">Your next steps</h2>
+                        <ul id="dash-steps" class="space-y-1"></ul>
+                    </section>
+                    <section aria-labelledby="country-h">
+                        <h2 id="country-h" class="mb-3 text-xl font-bold">Matches by country</h2>
+                        <ul id="dash-countries" class="space-y-3"></ul>
+                    </section>
+                    <section aria-labelledby="profile-h">
+                        <h2 id="profile-h" class="mb-3 text-xl font-bold">Your profile</h2>
+                        <dl id="dash-profile" class="grid gap-2 text-sm"></dl>
+                        <a href="/onboarding" class="mt-3 inline-block text-sm font-semibold text-primary">Retake the questions</a>
+                    </section>
                 </div>
             </div>
-            
-            <!-- Top 5 Matches -->
-            <div class="card">
-                <div class="flex items-center justify-between mb-6">
-                    <h2 class="text-2xl font-bold">Your Top Matches</h2>
-                    <a href="/perfect-matches" class="btn-primary text-sm">
-                        View All <i class="fas fa-arrow-right ml-2"></i>
-                    </a>
+
+            <section aria-labelledby="tools-h">
+                <h2 id="tools-h" class="mb-3 text-xl font-bold">Tools to plan the rest</h2>
+                <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                    <a href="/cost-calculator" class="tool-link"><i class="fas fa-calculator"></i><b>Cost calculator</b><span>Tuition plus living costs</span></a>
+                    <a href="/scholarships" class="tool-link"><i class="fas fa-award"></i><b>Scholarships</b><span>Funding you can apply for</span></a>
+                    <a href="/visa-probability" class="tool-link"><i class="fas fa-passport"></i><b>Visa chances</b><span>Where you stand today</span></a>
+                    <a href="/fee-comparison" class="tool-link"><i class="fas fa-scale-balanced"></i><b>Compare fees</b><span>Side by side</span></a>
                 </div>
-                
-                <div id="top-matches-container" class="space-y-4">
-                    <!-- Loading state -->
-                    <div class="text-center py-12">
-                        <i class="fas fa-spinner fa-spin text-4xl text-primary mb-4"></i>
-                        <p class="text-muted">Loading your top matches...</p>
-                    </div>
-                </div>
-            </div>
-            
-            <!-- Quick Actions -->
-            <div class="card">
-                <h2 class="text-2xl font-bold mb-6">Quick Actions</h2>
-                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-                    <a href="/cost-calculator" class="card hover:glow-border transition-all cursor-pointer">
-                        <i class="fas fa-calculator text-primary text-3xl mb-3"></i>
-                        <h3 class="font-semibold mb-2">Calculate Costs</h3>
-                        <p class="text-sm text-muted">Estimate your study abroad expenses</p>
-                    </a>
-                    
-                    <a href="/scholarships" class="card hover:glow-border transition-all cursor-pointer">
-                        <i class="fas fa-award text-yellow-500 text-3xl mb-3"></i>
-                        <h3 class="font-semibold mb-2">Find Scholarships</h3>
-                        <p class="text-sm text-muted">Discover funding opportunities</p>
-                    </a>
-                    
-                    <a href="/visa-probability" class="card hover:glow-border transition-all cursor-pointer">
-                        <i class="fas fa-passport text-green-500 text-3xl mb-3"></i>
-                        <h3 class="font-semibold mb-2">Check Visa Chances</h3>
-                        <p class="text-sm text-muted">Assess your visa probability</p>
-                    </a>
-                </div>
-            </div>
+            </section>
         </div>
+        <style>
+            .dash-stat { border-left: 3px solid rgba(14,116,144,.45); padding-left: .85rem; min-width: 0; }
+            .dash-stat dt { font-size: .8rem; color: #64748b; }
+            .dash-stat dd { font-size: 1.9rem; font-weight: 700; line-height: 1.2; margin-top: .15rem; }
+            .tool-link { display: grid; gap: .15rem; padding: 1rem; border: 1px solid #e2e8f0; border-radius: .75rem; background: #fff; text-decoration: none; color: inherit; }
+            .tool-link:hover { border-color: #0e7490; }
+            .tool-link i { color: #0e7490; font-size: 1.25rem; margin-bottom: .35rem; }
+            .tool-link span { font-size: .85rem; color: #64748b; }
+            .match-row { display: grid; gap: .75rem; padding: 1.1rem 1.25rem; }
+            @media (min-width: 640px) { .match-row { grid-template-columns: minmax(0, 1fr) auto; align-items: center; } }
+            .step { display: flex; align-items: center; gap: .6rem; padding: .45rem .25rem; font-size: .93rem; color: inherit; text-decoration: none; }
+            .step:hover span { text-decoration: underline; }
+            .step i { width: 1.1rem; text-align: center; }
+        </style>
         {% endblock %}
     </main>
 </div>
@@ -227,90 +200,59 @@
         sidebar.classList.toggle('-translate-x-full');
     });
     
-    // Load dashboard stats
-    async function loadDashboardStats() {
+    // Dashboard: one call to /api/dashboard/overview fills every panel
+    const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+    const money = (n) => n ? '$' + Math.round(n).toLocaleString() : null;
+
+    async function loadDashboard() {
+        const root = document.getElementById('dash-root');
+        if (!root) return;
+        const box = document.getElementById('top-matches-container');
         try {
-            const response = await fetch('/api/dashboard/stats');
-            const data = await response.json();
-            
-            // Update stats (check if elements exist first)
-            const statTotalMatches = document.getElementById('stat-total-matches');
-            const statTopMatches = document.getElementById('stat-top-matches');
-            const statFavorites = document.getElementById('stat-favorites');
-            const statShortlisted = document.getElementById('stat-shortlisted');
-            const totalMatchesText = document.getElementById('total-matches-text');
-            const container = document.getElementById('top-matches-container');
-            
-            if (statTotalMatches) statTotalMatches.textContent = data.total_matches || 0;
-            if (statTopMatches) statTopMatches.textContent = data.top_matches || 0;
-            if (statFavorites) statFavorites.textContent = data.favorites || 0;
-            if (statShortlisted) statShortlisted.textContent = data.shortlisted || 0;
-            
-            // Update header text
-            if (totalMatchesText) {
-                const totalText = data.total_matches > 0 
-                    ? `You have ${data.total_matches} university matches based on your profile`
-                    : 'Complete your onboarding to see personalized matches';
-                totalMatchesText.textContent = totalText;
-            }
-            
-            // Render top matches
-            if (!container) return;
-            if (data.top_5_matches && data.top_5_matches.length > 0) {
-                container.innerHTML = data.top_5_matches.map(match => `
-                    <div class="card glow-border flex flex-col md:flex-row md:items-center md:justify-between">
-                        <div class="flex-1">
-                            <div class="flex items-center mb-2">
-                                <h3 class="text-xl font-semibold mr-3">${match.name}</h3>
-                                <span class="px-3 py-1 rounded-full text-xs font-medium ${
-                                    match.match_score >= 90 ? 'bg-green-500/20 text-green-500' :
-                                    match.match_score >= 80 ? 'bg-blue-500/20 text-blue-500' :
-                                    match.match_score >= 70 ? 'bg-yellow-500/20 text-yellow-500' :
-                                    'bg-gray-500/20 text-gray-500'
-                                }">
-                                    ${match.match_score}% Match
-                                </span>
-                            </div>
-                            <div class="flex items-center text-sm text-muted mb-2">
-                                <i class="fas fa-map-marker-alt mr-2"></i>
-                                <span>${match.city}, ${match.country}</span>
-                            </div>
-                            <p class="text-sm text-muted">${match.match_reason}</p>
-                            <div class="flex items-center mt-3 text-sm">
-                                <span class="text-primary font-semibold">
-                                    $${match.total_cost ? match.total_cost.toLocaleString() : 'N/A'} /year
-                                </span>
-                                ${match.scholarships ? '<span class="ml-4 text-yellow-500"><i class="fas fa-award mr-1"></i>Scholarships Available</span>' : ''}
-                            </div>
-                        </div>
-                        <div class="mt-4 md:mt-0 md:ml-4 flex items-center space-x-3">
-                            <button onclick="toggleFavorite('${match.id}')" class="p-3 rounded-lg border border-border hover:bg-primary/10 transition-colors">
-                                <i class="fas fa-heart ${match.is_favorite ? 'text-red-500' : ''}"></i>
-                            </button>
-                            ${match.website ? `<a href="${match.website}" target="_blank" class="btn-primary text-sm">Visit Website</a>` : ''}
-                        </div>
+            const res = await fetch('/api/dashboard/overview');
+            if (!res.ok) throw new Error('status ' + res.status);
+            const d = await res.json();
+
+            root.querySelectorAll('[data-k]').forEach((el) => {
+                const v = d.stats[el.dataset.k];
+                el.textContent = el.dataset.k === 'average_score' ? (d.stats.matches ? v + '%' : '-') : Number(v || 0).toLocaleString();
+            });
+            document.getElementById('dash-sub').textContent = d.stats.matches
+                ? `${d.stats.matches.toLocaleString()} universities match your profile, ${d.stats.strong.toLocaleString()} of them strongly.`
+                : 'Finish the profile questions to see matches picked for you.';
+
+            box.innerHTML = d.top_matches.length ? d.top_matches.map((m) => {
+                const tone = m.match_score >= 90 ? 'bg-emerald-100 text-emerald-800' : m.match_score >= 80 ? 'bg-cyan-100 text-cyan-800' : m.match_score >= 70 ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-700';
+                const cost = money(m.total_cost);
+                return `<article class="match-row">
+                    <div class="min-w-0">
+                        <div class="flex flex-wrap items-center gap-2"><h3 class="text-lg font-semibold">${esc(m.name)}</h3><span class="rounded-full px-2.5 py-0.5 text-xs font-semibold ${tone}">${m.match_score}% match</span></div>
+                        <p class="mt-1 text-sm text-muted"><i class="fas fa-location-dot mr-1.5"></i>${esc([m.city, m.country].filter(Boolean).join(', '))}${m.course ? ' &middot; ' + esc(m.course) : ''}</p>
+                        ${m.match_reason ? `<p class="mt-1 text-sm text-muted">${esc(m.match_reason)}</p>` : ''}
+                        <p class="mt-2 text-sm">${cost ? `<b class="text-primary">${cost}</b> <span class="text-muted">a year</span>` : '<span class="text-muted">Cost not published</span>'}${m.scholarships ? ' <span class="ml-3 text-amber-700"><i class="fas fa-award mr-1"></i>Scholarships available</span>' : ''}</p>
                     </div>
-                `).join('');
-            } else {
-                container.innerHTML = `
-                    <div class="text-center py-12">
-                        <i class="fas fa-university text-4xl text-muted mb-4"></i>
-                        <p class="text-muted">No matches found. Complete your onboarding to get personalized recommendations.</p>
-                        <a href="/onboarding" class="btn-primary mt-4 inline-block">Start Onboarding</a>
+                    <div class="flex items-center gap-2">
+                        <button type="button" onclick="toggleFavorite('${esc(m.id)}')" aria-pressed="${m.is_favorite}" aria-label="${m.is_favorite ? 'Remove from saved' : 'Save'} ${esc(m.name)}" class="grid h-10 w-10 place-items-center rounded-lg border border-border hover:bg-primary/10"><i class="${m.is_favorite ? 'fas text-red-500' : 'far'} fa-heart"></i></button>
+                        ${m.website ? `<a href="${esc(m.website)}" target="_blank" rel="noopener" class="btn-primary text-sm whitespace-nowrap">Visit website</a>` : ''}
                     </div>
-                `;
-            }
-        } catch (error) {
-            console.error('Error loading dashboard stats:', error);
-            document.getElementById('top-matches-container').innerHTML = `
-                <div class="text-center py-12">
-                    <i class="fas fa-exclamation-triangle text-4xl text-red-500 mb-4"></i>
-                    <p class="text-muted">Failed to load matches. Please try refreshing the page.</p>
-                </div>
-            `;
+                </article>`;
+            }).join('') : `<div class="py-12 text-center text-muted"><i class="fas fa-university mb-3 text-3xl"></i><p>No matches yet. Answer the profile questions and they will appear here.</p><a href="/onboarding" class="btn-primary mt-4 inline-block">Start the questions</a></div>`;
+
+            document.getElementById('dash-steps').innerHTML = d.next_steps.map((s) =>
+                `<li><a class="step" href="${esc(s.href)}"><i class="${s.done === true ? 'fas fa-circle-check text-emerald-600' : s.done === false ? 'far fa-circle text-slate-400' : 'fas fa-arrow-right text-primary'}"></i><span class="${s.done === true ? 'text-muted line-through' : ''}">${esc(s.label)}</span></a></li>`).join('');
+
+            const top = Math.max(1, ...d.by_country.map((c) => c.count));
+            document.getElementById('dash-countries').innerHTML = d.by_country.length ? d.by_country.map((c) =>
+                `<li><div class="mb-1 flex justify-between text-sm"><span>${esc(c.country)}</span><b>${c.count.toLocaleString()}</b></div><div class="h-2 overflow-hidden rounded-full bg-slate-200"><div class="h-full rounded-full bg-primary" style="width:${(c.count / top) * 100}%"></div></div></li>`).join('') : '<li class="text-sm text-muted">Nothing to chart yet.</li>';
+
+            const p = d.profile, rows = [['Studying', [p.level, p.stream].filter(Boolean).join(' in ')], ['Countries', p.countries], ['Yearly budget', p.budget_max ? '$' + Number(p.budget_max).toLocaleString() : ''], ['Start', p.start]].filter((r) => r[1]);
+            document.getElementById('dash-profile').innerHTML = rows.length ? rows.map(([k, v]) => `<div class="flex justify-between gap-4"><dt class="text-muted">${k}</dt><dd class="text-right font-medium">${esc(v)}</dd></div>`).join('') : '<p class="text-muted">Your answers will show up here.</p>';
+        } catch (err) {
+            console.error('Dashboard failed to load', err);
+            box.innerHTML = '<div class="py-12 text-center text-muted"><i class="fas fa-triangle-exclamation mb-3 text-3xl text-red-500"></i><p>Could not load your dashboard. Refresh the page to try again.</p></div>';
         }
     }
-    
+
 async function toggleFavorite(universityId) {
     try {
         console.log('Toggling favorite for university ID:', universityId);
@@ -336,7 +278,7 @@ async function toggleFavorite(universityId) {
         
         if (data.success) {
             // Reload dashboard stats to update the UI
-            loadDashboardStats();
+            loadDashboard();
             
             // Show feedback
             const message = data.is_favorite ? 'Added to favorites!' : 'Removed from favorites';
@@ -363,7 +305,7 @@ function showToast(message, type) {
 }
 
 // Load stats on page load
-loadDashboardStats();
+loadDashboard();
 </script>
 {% endblock %}
 

@@ -1199,158 +1199,92 @@ def dashboard():
     user = get_user_by_id(session['user_id'])
     return render_template('dashboard_updated.html', user=user)
 
-@app.route('/api/dashboard/stats', methods=['GET'])
+@app.route('/api/dashboard/overview', methods=['GET'])
 @login_required
-def get_dashboard_stats():
-    """Get dashboard statistics with the university store"""
+def dashboard_overview():
+    """Everything the dashboard shows, in one call, from the signed-in person's own matches and answers.
+
+    One row per university: the same university can match through several courses, so the best-scoring course stands for it.
+    """
     user_id = session['user_id']
-    
     conn = get_db_connection()
-    
-    # Try database first
-    if conn:
-        try:
-            cursor = conn.cursor()
-            # Check if user has matches
-            cursor.execute("SELECT COUNT(*) FROM university_matches WHERE user_id = ?", (user_id,))
-            count_result = cursor.fetchone()
-            
-            if count_result and count_result[0] > 0:
-                # Get stats from database
-                cursor.execute("SELECT COUNT(DISTINCT u.university_name) FROM university_matches m JOIN universities u ON u.id = m.university_id WHERE m.user_id = ?", (user_id,))
-                total_matches = cursor.fetchone()[0]
-                
-                cursor.execute("SELECT COUNT(DISTINCT u.university_name) FROM university_matches m JOIN universities u ON u.id = m.university_id WHERE m.user_id = ? AND m.match_score >= 80", (user_id,))
-                top_matches = cursor.fetchone()[0]
-                
-                # Count favorites from user_favorites table
-                cursor.execute("SELECT COUNT(*) FROM user_favorites WHERE user_id = ?", (user_id,))
-                favorites = cursor.fetchone()[0]
-                
-                cursor.execute("SELECT COUNT(*) FROM university_matches WHERE user_id = ? AND is_shortlisted = 1", (user_id,))
-                shortlisted = cursor.fetchone()[0]
-                
-                # Top 5
-                cursor.execute('''
-                    SELECT u.*, m.match_score, m.match_reason, m.is_favorite, m.is_shortlisted
-                    FROM universities u
-                    JOIN university_matches m ON u.id = m.university_id
-                    WHERE m.user_id = ?
-                    ORDER BY m.match_score DESC
-                    LIMIT 60
-                ''', (user_id,))
-                seen, top_5 = set(), []
-                for row in cursor.fetchall():
-                    row = dict(row)
-                    key = (row.get('university_name') or '').strip().lower()
-                    if key and key not in seen:
-                        seen.add(key); top_5.append(row)
-                    if len(top_5) == 5:
-                        break
-                
-                cursor.close()
-                conn.close()
-                
-                # Format top 5
-                top_5_formatted = []
-                for m in top_5:
-                    top_5_formatted.append({
-                        'id': m.get('id'),
-                        'name': m.get('university_name') or 'University',
-                        'country': m.get('country') or 'N/A',
-                        'city': m.get('city') or 'N/A',
-                        'match_score': float(m.get('match_score') or 0),
-                        'match_reason': m.get('match_reason') or 'Good match',
-                        'tuition_fee': parse_cost_str(m.get('tuition_fee_annual')),
-                        'living_cost': parse_cost_str(m.get('living_cost_annual')),
-                        'total_cost': parse_cost_str(m.get('total_estimated_cost')),
-                        'scholarships': m.get('scholarships'),
-                        'website': m.get('official_website'),
-                        'course': m.get('course'),
-                        'is_favorite': bool(m.get('is_favorite') or 0),
-                        'is_shortlisted': bool(m.get('is_shortlisted') or 0),
-                        'image_url': m.get('image_url')
-                    })
-                
-                return jsonify({
-                    'total_matches': total_matches,
-                    'top_matches': top_matches,
-                    'favorites': favorites,
-                    'shortlisted': shortlisted,
-                    'top_5_matches': top_5_formatted
-                })
-        except Exception as e:
-            print(f"Database error in dashboard stats: {e}")
-            if conn:
-                try:
-                    conn.close()
-                except:
-                    pass
-    
-    # Score against the stored universities
-    print("Using the university store for dashboard stats")
-    answers = get_onboarding_answers(user_id)
-    if not answers:
-        return jsonify({
-            'total_matches': 0,
-            'top_matches': 0,
-            'favorites': 0,
-            'shortlisted': 0,
-            'top_5_matches': []
-        })
-    
-    all_matches = uni_store.calculate_matches(answers, parse_cost_str)
-    
-    total_matches = len(all_matches)
-    top_matches = len([m for m in all_matches if m['match_score'] >= 80])
-    
-    # Count favorites from user_favorites table
-    favorites = 0
-    shortlisted = 0
-    favorite_ids = set()
-    conn_fav = get_db_connection()
-    if conn_fav:
-        try:
-            cursor_fav = conn_fav.cursor()
-            cursor_fav.execute('SELECT COUNT(*) FROM user_favorites WHERE user_id = ?', (user_id,))
-            favorites = cursor_fav.fetchone()[0]
-            cursor_fav.execute('SELECT university_id_str FROM user_favorites WHERE user_id = ?', (user_id,))
-            favorite_ids = set(row[0] for row in cursor_fav.fetchall())
-            cursor_fav.close()
-            conn_fav.close()
-        except Exception as e:
-            print(f"Error counting favorites: {e}")
-    
-    # Top 5
-    top_5_matches = all_matches[:5]
-    top_5_formatted = []
-    for match in top_5_matches:
-        uni = match['university']
-        uni_id = uni.get('university_id') or str(uni.get('id', ''))
-        top_5_formatted.append({
-            'id': uni_id,  # the university's id
-            'name': uni.get('university_name') or 'University',
-            'country': uni.get('country') or 'N/A',
-            'city': uni.get('city') or 'N/A',
-            'match_score': float(match.get('match_score') or 0),
-            'match_reason': match.get('match_reason') or 'Good match',
-            'tuition_fee': parse_cost_str(uni.get('tuition_fee_annual')),
-            'living_cost': parse_cost_str(uni.get('living_cost_annual')),
-            'total_cost': parse_cost_str(uni.get('total_estimated_cost')),
-            'scholarships': uni.get('scholarships'),
-            'website': uni.get('official_website'),
-            'course': uni.get('course'),
-            'is_favorite': uni_id in favorite_ids,
-            'is_shortlisted': False,
-            'image_url': uni.get('image_url')
-        })
-    
+    if not conn:
+        return jsonify({'error': 'The database is not reachable right now'}), 503
+    try:
+        cur = conn.cursor()
+        cur.execute('''
+            SELECT u.university_id, u.university_name, u.country, u.city, u.course, u.tuition_fee_annual, u.living_cost_annual,
+                   u.total_estimated_cost, u.scholarships, u.official_website, u.image_url,
+                   m.match_score, m.match_reason, m.is_shortlisted
+            FROM university_matches m JOIN universities u ON u.id = m.university_id
+            WHERE m.user_id = ?
+            ORDER BY m.match_score DESC, m.id
+        ''', (user_id,))
+        rows = [dict(r) for r in cur.fetchall()]
+        cur.execute('SELECT university_id_str FROM user_favorites WHERE user_id = ?', (user_id,))
+        favorite_ids = {str(r[0]) for r in cur.fetchall()}
+        cur.close()
+    finally:
+        conn.close()
+
+    seen, unique = set(), []
+    for r in rows:
+        key = (r.get('university_name') or '').strip().lower()
+        if key and key not in seen:
+            seen.add(key)
+            unique.append(r)
+
+    def card(r):
+        return {
+            'id': str(r.get('university_id') or ''),
+            'name': r.get('university_name') or 'University',
+            'country': r.get('country') or '',
+            'city': r.get('city') or '',
+            'course': r.get('course') or '',
+            'match_score': round(float(r.get('match_score') or 0)),
+            'match_reason': r.get('match_reason') or '',
+            'total_cost': parse_cost_str(r.get('total_estimated_cost')),
+            'tuition_fee': parse_cost_str(r.get('tuition_fee_annual')),
+            'scholarships': bool(str(r.get('scholarships') or '').strip()),
+            'website': r.get('official_website') or '',
+            'image_url': r.get('image_url') or '',
+            'is_favorite': str(r.get('university_id') or '') in favorite_ids,
+            'is_shortlisted': bool(r.get('is_shortlisted')),
+        }
+
+    by_country = {}
+    for r in unique:
+        by_country[r.get('country') or 'Other'] = by_country.get(r.get('country') or 'Other', 0) + 1
+    answers = get_onboarding_answers(user_id) or {}
+    user = get_user_by_id(user_id) or {}
+    favorites, shortlisted = len(favorite_ids), sum(1 for r in unique if r.get('is_shortlisted'))
+    strong = sum(1 for r in unique if float(r.get('match_score') or 0) >= 80)
+    completed = bool(answers.get('completed'))
     return jsonify({
-        'total_matches': total_matches,
-        'top_matches': top_matches,
-        'favorites': favorites,
-        'shortlisted': shortlisted,
-        'top_5_matches': top_5_formatted
+        'user': {'name': user.get('username') or 'there'},
+        'profile': {
+            'completed': completed,
+            'countries': answers.get('question_1_preferred_countries') or '',
+            'level': answers.get('question_2_study_level') or '',
+            'stream': answers.get('question_3_preferred_stream') or '',
+            'budget_max': answers.get('question_5_budget_max'),
+            'start': answers.get('question_12_start_date') or '',
+        },
+        'stats': {
+            'matches': len(unique), 'strong': strong, 'favorites': favorites, 'shortlisted': shortlisted,
+            'average_score': round(sum(float(r.get('match_score') or 0) for r in unique) / len(unique)) if unique else 0,
+            'with_scholarships': sum(1 for r in unique if str(r.get('scholarships') or '').strip()),
+        },
+        'top_matches': [card(r) for r in unique[:5]],
+        'by_country': sorted(({'country': k, 'count': v} for k, v in by_country.items()), key=lambda x: -x['count'])[:6],
+        'next_steps': [
+            {'done': completed, 'label': 'Finish your profile questions', 'href': '/onboarding'},
+            {'done': favorites > 0, 'label': 'Save a few universities you like', 'href': '/perfect-matches'},
+            {'done': shortlisted > 0, 'label': 'Shortlist the ones you would apply to', 'href': '/favorites'},
+            {'done': None, 'label': 'Compare fees across your shortlist', 'href': '/fee-comparison'},
+            {'done': None, 'label': 'Check scholarships you qualify for', 'href': '/scholarships'},
+            {'done': None, 'label': 'Work through the visa checklist', 'href': '/visa-checklist'},
+        ],
     })
 
 # ============ Other Dashboard Routes ============
