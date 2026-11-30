@@ -49,15 +49,19 @@
     document.getElementById('pp-radius').addEventListener('change', load);
     document.getElementById('pp-sf').addEventListener('click', (e) => { stepFree = !stepFree; e.currentTarget.setAttribute('aria-pressed', stepFree); render(); });
 
-    async function load() {
+    async function load(retry) {
         if (!center) return;
-        const status = document.getElementById('pp-status'); status.textContent = 'Looking up places...';
+        const status = document.getElementById('pp-status'); status.textContent = retry ? 'The map service is slow, trying again...' : 'Looking up places...';
         try {
             const res = await fetch(`/api/places?lat=${center[0]}&lon=${center[1]}&radius=${document.getElementById('pp-radius').value}&categories=${[...active].join(',')}`);
             const body = await res.json();
             if (!res.ok) throw new Error(body.error || 'The map service is busy');
             data = body; status.textContent = ''; render();
-        } catch (err) { status.textContent = err.message + '. Try again in a moment.'; }
+        } catch (err) {
+            if (!retry) return load(true);
+            status.innerHTML = esc(err.message) + '. <button type="button" class="font-semibold underline" id="pp-retry">Try again</button>';
+            document.getElementById('pp-retry').onclick = () => load();
+        }
     }
 
     function render() {

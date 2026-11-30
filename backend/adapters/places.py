@@ -21,7 +21,7 @@ CATEGORIES = {
 }
 
 
-def _post(url, query, timeout=9):
+def _post(url, query, timeout=16):
     req = urllib.request.Request(url, data=urllib.parse.urlencode({"data": query}).encode(), headers={"User-Agent": UA})
     with urllib.request.urlopen(req, timeout=timeout) as r:
         return json.loads(r.read())
@@ -52,14 +52,14 @@ def nearby(lat, lon, radius=1200, categories=None):
     for cat in wanted:
         for sel in CATEGORIES[cat]["q"]:
             parts.append(f'nwr{sel}(around:{radius},{lat},{lon});')
-    query = f'[out:json][timeout:9];({"".join(parts)});out center tags 300;'
+    query = f'[out:json][timeout:15];({"".join(parts)});out center tags 250;'
     # Ask every mirror at once and take the first good answer, so one slow server never holds the page up
     from concurrent.futures import ThreadPoolExecutor, as_completed
     data, last = None, None
     pool = ThreadPoolExecutor(max_workers=len(OVERPASS))
     futures = [pool.submit(_post, url, query) for url in OVERPASS]
     try:
-        for fut in as_completed(futures, timeout=11):
+        for fut in as_completed(futures, timeout=22):
             try:
                 data = fut.result()
                 break
