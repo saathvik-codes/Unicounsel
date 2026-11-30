@@ -5,24 +5,24 @@
 {% block dashboard_content %}
 <style>
     .accommodation-card { transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1); position: relative; overflow: hidden; }
-    .accommodation-card:hover { transform: translateY(-6px); box-shadow: 0 16px 32px rgba(100, 200, 255, 0.15); }
-    .accommodation-card::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px; background: #64c8ff; transform: scaleX(0); transform-origin: left; transition: transform 0.3s; }
+    .accommodation-card:hover { transform: translateY(-6px); box-shadow: 0 1px 2px rgba(15,23,42,.06), 0 4px 14px rgba(15,23,42,.05); }
+    .accommodation-card::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px; background: #0e7490; transform: scaleX(0); transform-origin: left; transition: transform 0.3s; }
     .accommodation-card:hover::before { transform: scaleX(1); }
     .type-icon { display: flex; align-items: center; justify-content: center; width: 50px; height: 50px; background: rgba(100, 200, 255, 0.1); border-radius: 8px; }
-    .price-badge { display: inline-block; padding: 0.5rem 1rem; background: #64c8ff; border-radius: 20px; color: #1a1f35; font-weight: bold; }
+    .price-badge { display: inline-block; padding: 0.5rem 1rem; background: #0e7490; border-radius: 20px; color: #1a1f35; font-weight: bold; }
     .comparison-table { overflow-x: auto; }
     .comparison-row { display: grid; grid-template-columns: 200px repeat(auto-fit, minmax(150px, 1fr)); gap: 1rem; padding: 1rem; border-bottom: 1px solid rgba(100, 200, 255, 0.1); align-items: center; }
     .comparison-row:last-child { border-bottom: none; }
     .comparison-row:hover { background: rgba(100, 200, 255, 0.05); }
-    .comparison-header { font-weight: bold; color: #64c8ff; }
+    .comparison-header { font-weight: bold; color: #0e7490; }
     .amenity-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0.75rem; }
     .amenity-item { display: flex; align-items: center; font-size: 0.875rem; }
-    .amenity-item i { color: #34d399; margin-right: 0.5rem; }
+    .amenity-item i { color: #047857; margin-right: 0.5rem; }
     .uni-selector-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 1rem; margin-bottom: 2rem; }
     .uni-selector-card { padding: 1rem; background: rgba(100, 200, 255, 0.05); border: 2px solid rgba(100, 200, 255, 0.2); border-radius: 8px; cursor: pointer; transition: all 0.3s; }
-    .uni-selector-card.selected { background: rgba(100, 200, 255, 0.15); border-color: #64c8ff; }
-    .uni-selector-card:hover { border-color: #64c8ff; }
-    .price-range { font-size: 0.75rem; margin-top: 0.5rem; color: #34d399; font-weight: 600; }
+    .uni-selector-card.selected { background: rgba(100, 200, 255, 0.15); border-color: #0e7490; }
+    .uni-selector-card:hover { border-color: #0e7490; }
+    .price-range { font-size: 0.8125rem; margin-top: 0.5rem; color: #047857; font-weight: 600; }
 </style>
 
 <div class="space-y-8">

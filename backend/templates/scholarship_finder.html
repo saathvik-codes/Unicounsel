@@ -7,18 +7,18 @@
     .scholarship-card { transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1); position: relative; overflow: hidden; }
     .scholarship-card::before { content: ''; position: absolute; top: 0; left: -100%; width: 100%; height: 100%; background: none; transition: left 0.5s; }
     .scholarship-card:hover::before { left: 100%; }
-    .scholarship-card:hover { transform: translateY(-4px) scale(1.02); box-shadow: 0 16px 32px rgba(100, 200, 255, 0.2); }
-    .award-badge { display: inline-block; padding: 0.5rem 1rem; background: #34d399; border-radius: 20px; color: #1a1f35; font-weight: bold; font-size: 0.875rem; }
-    .deadline-badge { display: inline-block; padding: 0.5rem 0.75rem; background: rgba(251, 146, 60, 0.2); color: #fb923c; border-radius: 6px; font-size: 0.75rem; font-weight: 600; }
+    .scholarship-card:hover { transform: translateY(-4px) scale(1.02); box-shadow: 0 1px 2px rgba(15,23,42,.06), 0 4px 14px rgba(15,23,42,.05); }
+    .award-badge { display: inline-block; padding: 0.5rem 1rem; background: #047857; border-radius: 20px; color: #ffffff; font-weight: bold; font-size: 0.875rem; }
+    .deadline-badge { display: inline-block; padding: 0.5rem 0.75rem; background: rgba(251, 146, 60, 0.2); color: #9a3412; border-radius: 6px; font-size: 0.8125rem; font-weight: 600; }
     .eligibility-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; }
-    .eligibility-item { padding: 1rem; background: rgba(100, 200, 255, 0.05); border-left: 3px solid #64c8ff; border-radius: 4px; font-size: 0.875rem; }
+    .eligibility-item { padding: 1rem; background: rgba(100, 200, 255, 0.05); border-left: 3px solid #0e7490; border-radius: 4px; font-size: 0.875rem; }
     .filter-section { display: flex; flex-wrap: wrap; gap: 1rem; margin-bottom: 2rem; }
-    .filter-btn { padding: 0.5rem 1.25rem; border: 2px solid rgba(100, 200, 255, 0.3); border-radius: 20px; background: transparent; color: #64c8ff; cursor: pointer; transition: all 0.3s; }
-    .filter-btn:hover, .filter-btn.active { border-color: #64c8ff; background: rgba(100, 200, 255, 0.1); }
+    .filter-btn { padding: 0.5rem 1.25rem; border: 2px solid rgba(100, 200, 255, 0.3); border-radius: 20px; background: transparent; color: #0e7490; cursor: pointer; transition: all 0.3s; }
+    .filter-btn:hover, .filter-btn.active { border-color: #0e7490; background: rgba(100, 200, 255, 0.1); }
     .stats-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 1.5rem; margin-bottom: 2rem; }
     .stat-box { padding: 1.5rem; background: none; border: 1px solid rgba(100, 200, 255, 0.2); border-radius: 8px; text-align: center; }
-    .stat-number { font-size: 1.75rem; font-weight: bold; color: #64c8ff; }
-    .stat-label { font-size: 0.875rem; color: #999; margin-top: 0.5rem; }
+    .stat-number { font-size: 1.75rem; font-weight: bold; color: #0e7490; }
+    .stat-label { font-size: 0.875rem; color: #475569; margin-top: 0.5rem; }
 </style>
 
 <div class="space-y-8">
@@ -64,16 +64,16 @@
             <div>
                 <label class="block text-sm font-medium mb-2">Search Scholarships</label>
                 <input type="text" id="searchInput" placeholder="e.g., STEM, Australia, Full tuition..." 
-                    class="w-full border border-border rounded-lg px-4 py-2 text-white focus:outline-none focus:border-primary" style="background-color: #1a1f35">
+                    class="w-full border border-border rounded-lg px-4 py-2 text-white focus:outline-none focus:border-primary" style="background-color: #ffffff">
             </div>
             <div>
                 <label class="block text-sm font-medium mb-2">Award Amount (Minimum)</label>
                 <input type="number" id="minAward" placeholder="e.g., 10000" 
-                    class="w-full border border-border rounded-lg px-4 py-2 text-white focus:outline-none focus:border-primary" style="background-color: #1a1f35">
+                    class="w-full border border-border rounded-lg px-4 py-2 text-white focus:outline-none focus:border-primary" style="background-color: #ffffff">
             </div>
             <div>
                 <label class="block text-sm font-medium mb-2">Country</label>
-                <select id="countryFilter" class="w-full border border-border rounded-lg px-4 py-2 text-white focus:outline-none focus:border-primary" style="background-color: #1a1f35">
+                <select id="countryFilter" class="w-full border border-border rounded-lg px-4 py-2 text-white focus:outline-none focus:border-primary" style="background-color: #ffffff">
                     <option value="">All Countries</option>
                 </select>
             </div>
@@ -86,7 +86,7 @@
             <h2 class="text-2xl font-bold">
                 <i class="fas fa-list mr-2"></i>Available Scholarships
             </h2>
-            <select id="sortBy" class="border border-border rounded-lg px-4 py-2 text-white focus:outline-none focus:border-primary" style="background-color: #1a1f35">
+            <select id="sortBy" class="border border-border rounded-lg px-4 py-2 text-white focus:outline-none focus:border-primary" style="background-color: #ffffff">
                 <option value="recent">Most Recent</option>
                 <option value="amount">Highest Award</option>
                 <option value="deadline">Closest Deadline</option>

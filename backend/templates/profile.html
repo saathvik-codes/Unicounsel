@@ -8,30 +8,30 @@
     .profile-header::before { content: ''; position: absolute; top: -50%; right: -50%; width: 200%; height: 200%; background: none; animation: pulse 4s ease-in-out infinite; }
     @keyframes pulse { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.1); opacity: 0.8; } }
     .avatar-ring { position: relative; width: 120px; height: 120px; margin-right: 2rem; }
-    .avatar-circle { width: 100%; height: 100%; border-radius: 50%; background: #64c8ff; display: flex; align-items: center; justify-content: center; font-size: 3rem; font-weight: bold; box-shadow: 0 8px 32px rgba(100, 200, 255, 0.3); }
-    .avatar-ring::after { content: ''; position: absolute; inset: -4px; border-radius: 50%; border: 2px solid transparent; border-top-color: #64c8ff; border-right-color: #34d399; animation: spin 3s linear infinite; }
+    .avatar-circle { width: 100%; height: 100%; border-radius: 50%; background: #0e7490; display: flex; align-items: center; justify-content: center; font-size: 3rem; font-weight: bold; box-shadow: 0 1px 2px rgba(15,23,42,.06), 0 4px 14px rgba(15,23,42,.05); }
+    .avatar-ring::after { content: ''; position: absolute; inset: -4px; border-radius: 50%; border: 2px solid transparent; border-top-color: #0e7490; border-right-color: #34d399; animation: spin 3s linear infinite; }
     @keyframes spin { to { transform: rotate(360deg); } }
     .profile-info { flex: 1; }
     .profile-username { font-size: 1.875rem; font-weight: bold; background: none;  -webkit-text-fill-color: currentColor; margin-bottom: 0.25rem; }
-    .profile-email { color: #999; font-size: 1rem; }
-    .profile-status { display: inline-block; padding: 0.5rem 1rem; background: rgba(52, 211, 153, 0.2); border: 1px solid #34d399; border-radius: 20px; color: #34d399; font-size: 0.875rem; margin-top: 0.75rem; }
+    .profile-email { color: #475569; font-size: 1rem; }
+    .profile-status { display: inline-block; padding: 0.5rem 1rem; background: rgba(52, 211, 153, 0.2); border: 1px solid #34d399; border-radius: 20px; color: #047857; font-size: 0.875rem; margin-top: 0.75rem; }
     .form-group { position: relative; }
     .form-label { display: block; font-size: 0.875rem; font-weight: 500; margin-bottom: 0.75rem; background: none;  -webkit-text-fill-color: currentColor; }
     .form-input { width: 100%; padding: 0.875rem 1rem; border: 1px solid rgba(100, 200, 255, 0.3); border-radius: 8px; font-size: 1rem; transition: all 0.3s; }
-    .form-input { background-color: #0d1117; color: #ffffff; }
-    .form-input:focus { outline: none; border-color: #64c8ff; box-shadow: none; background-color: #1a1f35; }
+    .form-input { background-color: #f5f7fb; color: #0f172a; }
+    .form-input:focus { outline: none; border-color: #0e7490; box-shadow: none; background-color: #ffffff; }
     .form-input:disabled { opacity: 0.6; cursor: not-allowed; }
     .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 1.5rem; margin-bottom: 2rem; }
     .section-card { padding: 2rem; background: none; border: 1px solid rgba(100, 200, 255, 0.2); border-radius: 12px; margin-bottom: 2rem; transition: all 0.3s; }
-    .section-card:hover { border-color: rgba(100, 200, 255, 0.4); box-shadow: 0 8px 24px rgba(100, 200, 255, 0.1); }
+    .section-card:hover { border-color: rgba(100, 200, 255, 0.4); box-shadow: 0 1px 2px rgba(15,23,42,.06), 0 4px 14px rgba(15,23,42,.05); }
     .section-title { font-size: 1.5rem; font-weight: bold; margin-bottom: 1.5rem; display: flex; align-items: center; }
-    .section-title i { color: #64c8ff; margin-right: 0.75rem; font-size: 1.25rem; }
-    .btn-save { padding: 0.875rem 2rem; background: #64c8ff; border: none; border-radius: 8px; color: #1a1f35; font-weight: 600; cursor: pointer; transition: all 0.3s; }
-    .btn-save:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(100, 200, 255, 0.3); }
+    .section-title i { color: #0e7490; margin-right: 0.75rem; font-size: 1.25rem; }
+    .btn-save { padding: 0.875rem 2rem; background: #0e7490; border: none; border-radius: 8px; color: #1a1f35; font-weight: 600; cursor: pointer; transition: all 0.3s; }
+    .btn-save:hover { transform: translateY(-2px); box-shadow: 0 1px 2px rgba(15,23,42,.06), 0 4px 14px rgba(15,23,42,.05); }
     .stats-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 1rem; margin-top: 2rem; }
     .stat-item { padding: 1.5rem; background: rgba(100, 200, 255, 0.05); border: 1px solid rgba(100, 200, 255, 0.2); border-radius: 8px; text-align: center; }
-    .stat-number { font-size: 1.75rem; font-weight: bold; color: #64c8ff; }
-    .stat-label { font-size: 0.875rem; color: #999; margin-top: 0.5rem; }
+    .stat-number { font-size: 1.75rem; font-weight: bold; color: #0e7490; }
+    .stat-label { font-size: 0.875rem; color: #475569; margin-top: 0.5rem; }
 </style>
 
 <div class="space-y-8">
@@ -46,7 +46,7 @@
             <div class="profile-info">
                 <div class="profile-username">{{ user.username if user else 'Student' }}</div>
                 <div class="profile-email">{{ user.email if user else 'student@example.com' }}</div>
-                <div class="profile-status"><i class="fas fa-circle text-green-400 mr-2" style="font-size: 0.5rem"></i>Active</div>
+                <div class="profile-status"><i class="fas fa-circle text-green-400 mr-2" style="font-size: 0.8125rem"></i>Active</div>
             </div>
         </div>
     </div>
@@ -98,18 +98,18 @@
             <div class="form-group">
                 <label class="form-label">First Name</label>
                 <input type="text" value="{{ user.first_name if user and user.first_name else '' }}" 
-                       class="form-input" placeholder="Enter your first name" style="background-color: #1a1f35">
+                       class="form-input" placeholder="Enter your first name" style="background-color: #ffffff">
             </div>
             
             <div class="form-group">
                 <label class="form-label">Last Name</label>
                 <input type="text" value="{{ user.last_name if user and user.last_name else '' }}" 
-                       class="form-input" placeholder="Enter your last name" style="background-color: #1a1f35">
+                       class="form-input" placeholder="Enter your last name" style="background-color: #ffffff">
             </div>
             
             <div class="form-group">
                 <label class="form-label">Country of Study</label>
-                <select class="form-input" style="background-color: #1a1f35">
+                <select class="form-input" style="background-color: #ffffff">
                     <option value="">Select a country...</option>
                     <option value="australia">Australia</option>
                     <option value="canada">Canada</option>
@@ -121,7 +121,7 @@
             
             <div class="form-group">
                 <label class="form-label">Field of Study</label>
-                <select class="form-input" style="background-color: #1a1f35">
+                <select class="form-input" style="background-color: #ffffff">
                     <option value="">Select a field...</option>
                     <option value="cs">Computer Science</option>
                     <option value="engineering">Engineering</option>
@@ -146,17 +146,17 @@
         <div class="form-grid">
             <div class="form-group">
                 <label class="form-label">Phone Number</label>
-                <input type="tel" placeholder="+1 (555) 123-4567" class="form-input" style="background-color: #1a1f35">
+                <input type="tel" placeholder="+1 (555) 123-4567" class="form-input" style="background-color: #ffffff">
             </div>
             
             <div class="form-group">
                 <label class="form-label">Date of Birth</label>
-                <input type="date" class="form-input" style="background-color: #1a1f35">
+                <input type="date" class="form-input" style="background-color: #ffffff">
             </div>
             
             <div class="form-group">
                 <label class="form-label">Preferred Language</label>
-                <select class="form-input" style="background-color: #1a1f35">
+                <select class="form-input" style="background-color: #ffffff">
                     <option value="english">English</option>
                     <option value="amharic">Amharic</option>
                     <option value="french">French</option>
@@ -166,7 +166,7 @@
             
             <div class="form-group">
                 <label class="form-label">Time Zone</label>
-                <select class="form-input" style="background-color: #1a1f35">
+                <select class="form-input" style="background-color: #ffffff">
                     <option value="">Select timezone...</option>
                     <option value="utc">UTC</option>
                     <option value="aest">AEST (Australia)</option>

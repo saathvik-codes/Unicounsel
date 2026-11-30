@@ -37,24 +37,24 @@
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div>
                             <label class="block text-sm font-medium mb-2">Full Name *</label>
-                            <input type="text" name="full_name" required class="w-full bg-background border border-border rounded-lg px-4 py-3" style="background-color: #1a1f35; color: #ffffff">
+                            <input type="text" name="full_name" required class="w-full bg-background border border-border rounded-lg px-4 py-3" style="background-color: #ffffff; color: #0f172a">
                         </div>
                         <div>
                             <label class="block text-sm font-medium mb-2">Email *</label>
-                            <input type="email" name="email" required class="w-full bg-background border border-border rounded-lg px-4 py-3" style="background-color: #1a1f35; color: #ffffff">
+                            <input type="email" name="email" required class="w-full bg-background border border-border rounded-lg px-4 py-3" style="background-color: #ffffff; color: #0f172a">
                         </div>
                         <div>
                             <label class="block text-sm font-medium mb-2">Phone</label>
-                            <input type="tel" name="phone" class="w-full bg-background border border-border rounded-lg px-4 py-3" style="background-color: #1a1f35; color: #ffffff">
+                            <input type="tel" name="phone" class="w-full bg-background border border-border rounded-lg px-4 py-3" style="background-color: #ffffff; color: #0f172a">
                         </div>
                         <div>
                             <label class="block text-sm font-medium mb-2">Location</label>
-                            <input type="text" name="location" placeholder="City, Country" class="w-full bg-background border border-border rounded-lg px-4 py-3" style="background-color: #1a1f35; color: #ffffff">
+                            <input type="text" name="location" placeholder="City, Country" class="w-full bg-background border border-border rounded-lg px-4 py-3" style="background-color: #ffffff; color: #0f172a">
                         </div>
                     </div>
                     <div>
                         <label class="block text-sm font-medium mb-2">Professional Summary</label>
-                        <textarea name="summary" rows="4" placeholder="Brief overview of your experience and skills..." class="w-full bg-background border border-border rounded-lg px-4 py-3" style="background-color: #1a1f35; color: #ffffff"></textarea>
+                        <textarea name="summary" rows="4" placeholder="Brief overview of your experience and skills..." class="w-full bg-background border border-border rounded-lg px-4 py-3" style="background-color: #ffffff; color: #0f172a"></textarea>
                     </div>
                 </div>
                 
@@ -81,7 +81,7 @@
                     <h3 class="text-xl font-semibold border-b border-border pb-2">Skills</h3>
                     <div>
                         <label class="block text-sm font-medium mb-2">Add your skills (comma-separated)</label>
-                        <input type="text" name="skills" placeholder="Python, JavaScript, Project Management, etc." class="w-full bg-background border border-border rounded-lg px-4 py-3" style="background-color: #1a1f35; color: #ffffff">
+                        <input type="text" name="skills" placeholder="Python, JavaScript, Project Management, etc." class="w-full bg-background border border-border rounded-lg px-4 py-3" style="background-color: #ffffff; color: #0f172a">
                     </div>
                 </div>
                 
@@ -100,7 +100,7 @@
     
     <!-- Preview Modal -->
     <div id="preview-modal" class="fixed inset-0 bg-black/80 flex items-center justify-center z-50 hidden">
-        <div class="bg-card rounded-lg p-8 max-w-4xl max-h-[90vh] overflow-y-auto relative" style="background-color: #1a1f35">
+        <div class="bg-card rounded-lg p-8 max-w-4xl max-h-[90vh] overflow-y-auto relative" style="background-color: #ffffff">
             <button onclick="closePreview()" class="absolute top-4 right-4 text-2xl hover:text-primary">
                 <i class="fas fa-times"></i>
             </button>
@@ -165,19 +165,19 @@ function addEducation() {
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
                 <label class="block text-sm font-medium mb-2">Degree</label>
-                <input type="text" name="edu_degree[]" placeholder="Bachelor of Science" class="w-full bg-background border border-border rounded-lg px-4 py-3" style="background-color: #0d1117; color: #ffffff">
+                <input type="text" name="edu_degree[]" placeholder="Bachelor of Science" class="w-full bg-background border border-border rounded-lg px-4 py-3" style="background-color: #f5f7fb; color: #0f172a">
             </div>
             <div>
                 <label class="block text-sm font-medium mb-2">Institution</label>
-                <input type="text" name="edu_institution[]" class="w-full bg-background border border-border rounded-lg px-4 py-3" style="background-color: #0d1117; color: #ffffff">
+                <input type="text" name="edu_institution[]" class="w-full bg-background border border-border rounded-lg px-4 py-3" style="background-color: #f5f7fb; color: #0f172a">
             </div>
             <div>
                 <label class="block text-sm font-medium mb-2">Year</label>
-                <input type="text" name="edu_year[]" placeholder="2020-2024" class="w-full bg-background border border-border rounded-lg px-4 py-3" style="background-color: #0d1117; color: #ffffff">
+                <input type="text" name="edu_year[]" placeholder="2020-2024" class="w-full bg-background border border-border rounded-lg px-4 py-3" style="background-color: #f5f7fb; color: #0f172a">
             </div>
             <div>
                 <label class="block text-sm font-medium mb-2">GPA/Grade</label>
-                <input type="text" name="edu_gpa[]" placeholder="3.8/4.0" class="w-full bg-background border border-border rounded-lg px-4 py-3" style="background-color: #0d1117; color: #ffffff">
+                <input type="text" name="edu_gpa[]" placeholder="3.8/4.0" class="w-full bg-background border border-border rounded-lg px-4 py-3" style="background-color: #f5f7fb; color: #0f172a">
             </div>
         </div>
     `;
@@ -199,20 +199,20 @@ function addExperience() {
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
                 <label class="block text-sm font-medium mb-2">Job Title</label>
-                <input type="text" name="exp_title[]" class="w-full bg-background border border-border rounded-lg px-4 py-3" style="background-color: #0d1117; color: #ffffff">
+                <input type="text" name="exp_title[]" class="w-full bg-background border border-border rounded-lg px-4 py-3" style="background-color: #f5f7fb; color: #0f172a">
             </div>
             <div>
                 <label class="block text-sm font-medium mb-2">Company</label>
-                <input type="text" name="exp_company[]" class="w-full bg-background border border-border rounded-lg px-4 py-3" style="background-color: #0d1117; color: #ffffff">
+                <input type="text" name="exp_company[]" class="w-full bg-background border border-border rounded-lg px-4 py-3" style="background-color: #f5f7fb; color: #0f172a">
             </div>
             <div>
                 <label class="block text-sm font-medium mb-2">Duration</label>
-                <input type="text" name="exp_duration[]" placeholder="Jan 2022 - Present" class="w-full bg-background border border-border rounded-lg px-4 py-3" style="background-color: #0d1117; color: #ffffff">
+                <input type="text" name="exp_duration[]" placeholder="Jan 2022 - Present" class="w-full bg-background border border-border rounded-lg px-4 py-3" style="background-color: #f5f7fb; color: #0f172a">
             </div>
         </div>
         <div class="mt-4">
             <label class="block text-sm font-medium mb-2">Responsibilities & Achievements</label>
-            <textarea name="exp_description[]" rows="3" class="w-full bg-background border border-border rounded-lg px-4 py-3" style="background-color: #0d1117; color: #ffffff"></textarea>
+            <textarea name="exp_description[]" rows="3" class="w-full bg-background border border-border rounded-lg px-4 py-3" style="background-color: #f5f7fb; color: #0f172a"></textarea>
         </div>
     `;
     list.appendChild(div);

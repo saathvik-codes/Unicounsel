@@ -1,0 +1,73 @@
+/* UniCounsel app pages: one light theme, readable type, consistent spacing.
+   Loaded after each page's own styles, so these rules are the final word on type, controls and focus. */
+:root {
+  --uc-page: #f5f7fb; --uc-surface: #ffffff; --uc-surface-2: #eef2f7; --uc-line: #e2e8f0;
+  --uc-ink: #0f172a; --uc-muted: #475569; --uc-accent: #0e7490; --uc-accent-dark: #155e75;
+  --uc-font: "Manrope", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+html { -webkit-text-size-adjust: 100%; }
+body { background: var(--uc-page); color: var(--uc-ink); font-family: var(--uc-font); font-size: 1rem; line-height: 1.6; -webkit-font-smoothing: antialiased; }
+h1, h2, h3, h4 { color: var(--uc-ink); font-weight: 800; letter-spacing: -0.015em; line-height: 1.2; }
+h1 { font-size: clamp(1.6rem, 2.2vw + 1rem, 2.2rem); }
+h2 { font-size: clamp(1.25rem, 1vw + 1rem, 1.6rem); }
+h3 { font-size: 1.125rem; }
+p, li, td, th, label, span { overflow-wrap: break-word; }
+small, .text-xs { font-size: 0.8125rem; line-height: 1.5; }
+.text-sm { font-size: 0.9375rem; }
+.text-white { color: var(--uc-ink); }
+.bg-green-500 .text-white, .bg-red-500 .text-white, .bg-blue-500 .text-white, [class*="bg-green-"].text-white, [class*="bg-red-"].text-white, [class*="bg-blue-"].text-white { color: #fff; }
+.text-gray-400, .text-gray-500, .text-gray-600, .text-muted { color: var(--uc-muted); }
+a { color: var(--uc-accent); }
+a:hover { color: var(--uc-accent-dark); }
+
+/* cards and panels */
+.card, [class*="-card"], [class*="panel"] { border-radius: 14px; }
+.card { background: var(--uc-surface); border: 1px solid var(--uc-line); box-shadow: 0 1px 2px rgba(15,23,42,.05); padding: 1.5rem; }
+
+/* form controls: always legible, always a comfortable target */
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea {
+  font: inherit; color: var(--uc-ink); background: #fff; border: 1px solid #cbd5e1; border-radius: 10px;
+  min-height: 2.75rem; padding: .6rem .9rem; max-width: 100%;
+}
+textarea { min-height: 6rem; line-height: 1.5; }
+input::placeholder, textarea::placeholder { color: #64748b; opacity: 1; }
+input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-visible, a:focus-visible { outline: 2px solid var(--uc-accent); outline-offset: 2px; }
+input:focus, select:focus, textarea:focus { border-color: var(--uc-accent); box-shadow: 0 0 0 3px rgba(14,116,144,.15); outline: none; }
+label { font-weight: 600; font-size: .9375rem; color: var(--uc-ink); }
+input[type="checkbox"], input[type="radio"], input[type="range"] { accent-color: var(--uc-accent); }
+
+/* buttons */
+button, .btn, .btn-primary, .btn-secondary { font-family: inherit; font-weight: 700; font-size: .9375rem; border-radius: 10px; min-height: 2.75rem; padding: .6rem 1.15rem; cursor: pointer; }
+.btn-primary, button.btn-primary { background: var(--uc-accent); color: #fff; border: 1px solid var(--uc-accent); }
+.btn-primary:hover { background: var(--uc-accent-dark); color: #fff; }
+.btn-secondary { background: #fff; color: var(--uc-ink); border: 1px solid #cbd5e1; }
+button:disabled { opacity: .55; cursor: not-allowed; }
+
+/* tables */
+table { width: 100%; border-collapse: collapse; font-size: .9375rem; }
+th { text-align: left; font-size: .8125rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--uc-muted); }
+th, td { padding: .75rem 1rem; border-bottom: 1px solid var(--uc-line); }
+
+/* content never touches the viewport edge and never forces a sideways scroll */
+main, .main-content, .content-area { min-width: 0; }
+img, svg, video, canvas { max-width: 100%; }
+::selection { background: rgba(14,116,144,.2); }
+@media (max-width: 640px) { body { font-size: 1rem; } .card { padding: 1.1rem; } }
+@media (prefers-reduced-motion: reduce) { * { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
+
+/* Tailwind colour utilities used by the tool pages were written for a dark background; these are the light-theme equivalents */
+html body .text-green-300, html body .text-green-400, html body .text-green-500 { color: #047857; }
+html body .text-red-300, html body .text-red-400, html body .text-red-500 { color: #b91c1c; }
+html body .text-yellow-300, html body .text-yellow-400, html body .text-yellow-500 { color: #b45309; }
+html body .text-blue-300, html body .text-blue-400, html body .text-blue-500 { color: #1d4ed8; }
+html body .text-cyan-300, html body .text-cyan-400, html body .text-sky-400 { color: var(--uc-accent); }
+html body .text-purple-300, html body .text-purple-400 { color: #7e22ce; }
+html body .text-orange-300, html body .text-orange-400 { color: #c2410c; }
+html body .text-gray-300, html body .text-gray-200 { color: var(--uc-muted); }
+/* brand colour utilities the Tailwind CDN does not know about */
+.bg-primary { background-color: var(--uc-accent); color: #fff; }
+.bg-primary:hover, .hover\:bg-primary\/80:hover { background-color: var(--uc-accent-dark); }
+.border-primary { border-color: var(--uc-accent); }
+.bg-card, .bg-secondary { background-color: var(--uc-surface); }
+.text-foreground { color: var(--uc-ink); } .text-muted-foreground { color: var(--uc-muted); }

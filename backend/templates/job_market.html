@@ -6,26 +6,26 @@
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.min.css" />
 <style>
     .job-card { transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1); position: relative; overflow: hidden; }
-    .job-card::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px; background: #64c8ff; }
-    .job-card:hover { transform: translateY(-6px) scale(1.02); box-shadow: 0 20px 40px rgba(100, 200, 255, 0.2); }
-    .job-title { font-size: 1.125rem; font-weight: bold; color: #fff; margin-bottom: 0.5rem; }
-    .salary-range { display: inline-block; padding: 0.5rem 1rem; background: #34d399; border-radius: 20px; color: #1a1f35; font-weight: bold; font-size: 0.875rem; }
-    .demand-badge { display: inline-block; padding: 0.5rem 0.75rem; border-radius: 6px; font-size: 0.75rem; font-weight: 600; margin-left: 0.5rem; }
-    .demand-very-high { background: rgba(239, 68, 68, 0.2); color: #ef4444; }
-    .demand-high { background: rgba(251, 146, 60, 0.2); color: #fb923c; }
-    .demand-medium { background: rgba(245, 158, 11, 0.2); color: #f59e0b; }
+    .job-card::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px; background: #0e7490; }
+    .job-card:hover { transform: translateY(-6px) scale(1.02); box-shadow: 0 1px 2px rgba(15,23,42,.06), 0 4px 14px rgba(15,23,42,.05); }
+    .job-title { font-size: 1.125rem; font-weight: bold; color: #0f172a; margin-bottom: 0.5rem; }
+    .salary-range { display: inline-block; padding: 0.5rem 1rem; background: #047857; border-radius: 20px; color: #1a1f35; font-weight: bold; font-size: 0.875rem; }
+    .demand-badge { display: inline-block; padding: 0.5rem 0.75rem; border-radius: 6px; font-size: 0.8125rem; font-weight: 600; margin-left: 0.5rem; }
+    .demand-very-high { background: rgba(239, 68, 68, 0.2); color: #b91c1c; }
+    .demand-high { background: rgba(251, 146, 60, 0.2); color: #c2410c; }
+    .demand-medium { background: rgba(245, 158, 11, 0.2); color: #b45309; }
     .employer-tag { display: inline-block; padding: 0.375rem 0.75rem; background: rgba(100, 200, 255, 0.1); border: 1px solid rgba(100, 200, 255, 0.3); border-radius: 20px; font-size: 0.875rem; margin-right: 0.5rem; margin-bottom: 0.5rem; }
     .stat-card { padding: 2rem; background: none; border: 1px solid rgba(100, 200, 255, 0.2); border-radius: 12px; text-align: center; }
     .stat-number { font-size: 2.5rem; font-weight: bold; background: none;  -webkit-text-fill-color: currentColor; }
-    .stat-label { color: #999; margin-top: 0.5rem; font-weight: 500; }
-    .growth-arrow { color: #34d399; font-weight: bold; }
+    .stat-label { color: #475569; margin-top: 0.5rem; font-weight: 500; }
+    .growth-arrow { color: #047857; font-weight: bold; }
     .chart-container { position: relative; height: 350px; margin: 2rem 0; }
     .filter-section { display: flex; flex-wrap: wrap; gap: 1rem; margin-bottom: 2rem; }
     .location-selector { padding: 1rem; background: rgba(100, 200, 255, 0.05); border: 2px solid rgba(100, 200, 255, 0.2); border-radius: 8px; cursor: pointer; transition: all 0.3s; }
-    .location-selector.active { background: rgba(100, 200, 255, 0.15); border-color: #64c8ff; }
-    .location-selector:hover { border-color: #64c8ff; }
+    .location-selector.active { background: rgba(100, 200, 255, 0.15); border-color: #0e7490; }
+    .location-selector:hover { border-color: #0e7490; }
     .skill-requirement { padding: 1rem; background: rgba(52, 211, 153, 0.05); border-left: 3px solid #34d399; border-radius: 6px; }
-    .growth-indicator { font-size: 1.5rem; font-weight: bold; color: #34d399; }
+    .growth-indicator { font-size: 1.5rem; font-weight: bold; color: #047857; }
 </style>
 
 <div class="space-y-8">
@@ -42,7 +42,7 @@
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
             <div>
                 <label class="block text-sm font-medium mb-2">Country</label>
-                <select id="jobCountry" class="w-full border border-border rounded-lg px-4 py-3 text-white focus:outline-none focus:border-primary" style="background-color: #1a1f35">
+                <select id="jobCountry" class="w-full border border-border rounded-lg px-4 py-3 text-white focus:outline-none focus:border-primary" style="background-color: #ffffff">
                     <option value="">-- Select Country --</option>
                     <option value="Australia">Australia</option>
                     <option value="Ethiopia">Ethiopia</option>
@@ -50,7 +50,7 @@
             </div>
             <div>
                 <label class="block text-sm font-medium mb-2">City</label>
-                <select id="jobCity" class="w-full border border-border rounded-lg px-4 py-3 text-white focus:outline-none focus:border-primary" style="background-color: #1a1f35" disabled>
+                <select id="jobCity" class="w-full border border-border rounded-lg px-4 py-3 text-white focus:outline-none focus:border-primary" style="background-color: #ffffff" disabled>
                     <option value="">-- Select City --</option>
                 </select>
             </div>
@@ -311,8 +311,8 @@
                 datasets: [{
                     label: 'Salary Range (Min)',
                     data: salaryMins,
-                    backgroundColor: 'rgba(100, 200, 255, 0.5)',
-                    borderColor: '#64c8ff',
+                    backgroundColor:  'rgba(100, 200, 255, 0.5)',
+                    borderColor:  '#0e7490',
                     borderWidth: 2
                 }]
             },
@@ -320,16 +320,16 @@
                 responsive: true,
                 maintainAspectRatio: false,
                 plugins: {
-                    legend: { labels: { color: '#fff' } }
+                    legend: { labels: { color:  '#fff' } }
                 },
                 scales: {
                     y: { 
-                        ticks: { color: '#999' },
-                        grid: { color: 'rgba(100, 200, 255, 0.1)' }
+                        ticks: { color:  '#999' },
+                        grid: { color:  'rgba(100, 200, 255, 0.1)' }
                     },
                     x: {
-                        ticks: { color: '#999' },
-                        grid: { color: 'rgba(100, 200, 255, 0.1)' }
+                        ticks: { color:  '#999' },
+                        grid: { color:  'rgba(100, 200, 255, 0.1)' }
                     }
                 }
             }

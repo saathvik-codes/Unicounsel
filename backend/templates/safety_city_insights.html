@@ -6,16 +6,16 @@
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.min.css" />
 <style>
     .safety-card { transition: all 0.3s ease; position: relative; overflow: hidden; }
-    .safety-card:hover { transform: translateY(-4px); box-shadow: 0 16px 32px rgba(100, 200, 255, 0.15); }
+    .safety-card:hover { transform: translateY(-4px); box-shadow: 0 1px 2px rgba(15,23,42,.06), 0 4px 14px rgba(15,23,42,.05); }
     .safety-score { font-size: 2.5rem; font-weight: bold; background: none; border-radius: 50%; width: 100px; height: 100px; display: flex; align-items: center; justify-content: center; }
-    .neighborhood-card { padding: 1.5rem; background: rgba(100, 200, 255, 0.05); border-left: 4px solid #64c8ff; border-radius: 8px; cursor: pointer; transition: all 0.3s; }
+    .neighborhood-card { padding: 1.5rem; background: rgba(100, 200, 255, 0.05); border-left: 4px solid #0e7490; border-radius: 8px; cursor: pointer; transition: all 0.3s; }
     .neighborhood-card:hover { background: rgba(100, 200, 255, 0.1); border-left-color: #34d399; }
     .safety-indicator { display: flex; align-items: center; margin: 0.75rem 0; }
     .safety-indicator i { width: 20px; margin-right: 0.75rem; }
-    .indicator-high { color: #34d399; }
-    .indicator-medium { color: #fb923c; }
-    .indicator-low { color: #ef4444; }
-    .tip-card { padding: 1rem; background: none; border-radius: 8px; border-left: 3px solid #64c8ff; }
+    .indicator-high { color: #047857; }
+    .indicator-medium { color: #c2410c; }
+    .indicator-low { color: #b91c1c; }
+    .tip-card { padding: 1rem; background: none; border-radius: 8px; border-left: 3px solid #0e7490; }
     .chart-container { position: relative; height: 300px; margin: 2rem 0; }
     .emergency-contact { padding: 1.5rem; background: rgba(239, 68, 68, 0.05); border: 2px solid rgba(239, 68, 68, 0.2); border-radius: 8px; }
     .resource-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; }
@@ -36,7 +36,7 @@
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
             <div>
                 <label class="block text-sm font-medium mb-2">Country</label>
-                <select id="safetyCountry" class="w-full border border-border rounded-lg px-4 py-3 text-white focus:outline-none focus:border-primary" style="background-color: #1a1f35">
+                <select id="safetyCountry" class="w-full border border-border rounded-lg px-4 py-3 text-white focus:outline-none focus:border-primary" style="background-color: #ffffff">
                     <option value="">-- Select Country --</option>
                     <option value="Australia">Australia</option>
                     <option value="Ethiopia">Ethiopia</option>
@@ -44,7 +44,7 @@
             </div>
             <div>
                 <label class="block text-sm font-medium mb-2">City</label>
-                <select id="safetyCity" class="w-full border border-border rounded-lg px-4 py-3 text-white focus:outline-none focus:border-primary" style="background-color: #1a1f35" disabled>
+                <select id="safetyCity" class="w-full border border-border rounded-lg px-4 py-3 text-white focus:outline-none focus:border-primary" style="background-color: #ffffff" disabled>
                     <option value="">-- Select City --</option>
                 </select>
             </div>
@@ -68,7 +68,7 @@
             <div class="safety-card card glow-border text-center">
                 <div class="mb-3">
                     <div class="text-sm text-muted mb-2">Crime Rate</div>
-                    <div class="text-2xl font-bold" id="crimeRate" style="color: #34d399">Low</div>
+                    <div class="text-2xl font-bold" id="crimeRate" style="color: #047857">Low</div>
                 </div>
             </div>
             <div class="safety-card card glow-border text-center">

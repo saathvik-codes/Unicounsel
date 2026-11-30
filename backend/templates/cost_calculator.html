@@ -6,21 +6,21 @@
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.min.css" />
 <style>
     .cost-breakdown { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 1rem; }
-    .cost-item { padding: 1.5rem; background: rgba(100, 200, 255, 0.05); border-left: 4px solid #64c8ff; border-radius: 6px; }
+    .cost-item { padding: 1.5rem; background: rgba(100, 200, 255, 0.05); border-left: 4px solid #0e7490; border-radius: 6px; }
     .cost-item.accent1 { border-left-color: #34d399; }
     .cost-item.accent2 { border-left-color: #fb923c; }
     .cost-item.accent3 { border-left-color: #f472b6; }
     .cost-item.accent4 { border-left-color: #a855f7; }
-    .cost-label { font-size: 0.875rem; color: #999; margin-bottom: 0.5rem; text-transform: uppercase; letter-spacing: 0.5px; }
-    .cost-amount { font-size: 1.75rem; font-weight: bold; color: #64c8ff; }
-    .timeline-item { padding: 2rem; border-left: 3px solid #64c8ff; margin-left: 1rem; position: relative; }
-    .timeline-item::before { content: ''; position: absolute; left: -8px; top: 2rem; width: 12px; height: 12px; background: #64c8ff; border-radius: 50%; }
+    .cost-label { font-size: 0.875rem; color: #475569; margin-bottom: 0.5rem; text-transform: uppercase; letter-spacing: 0.5px; }
+    .cost-amount { font-size: 1.75rem; font-weight: bold; color: #0e7490; }
+    .timeline-item { padding: 2rem; border-left: 3px solid #0e7490; margin-left: 1rem; position: relative; }
+    .timeline-item::before { content: ''; position: absolute; left: -8px; top: 2rem; width: 12px; height: 12px; background: #0e7490; border-radius: 50%; }
     .timeline-item:last-child { border-left-color: #34d399; }
-    .timeline-item:last-child::before { background: #34d399; }
+    .timeline-item:last-child::before { background: #047857; }
     .category-breakdown { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1.5rem; }
     .category-card { padding: 1.5rem; background: none; border: 1px solid rgba(100, 200, 255, 0.2); border-radius: 8px; }
     .chart-container { position: relative; height: 300px; margin: 2rem 0; }
-    .savings-tip { padding: 1.5rem; background: #34d399; border-radius: 8px; color: #1a1f35; }
+    .savings-tip { padding: 1.5rem; background: #047857; border-radius: 8px; color: #ffffff; }
     .savings-tip strong { font-size: 1.1rem; display: block; margin-bottom: 0.5rem; }
 </style>
 
@@ -38,17 +38,17 @@
         <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div>
                 <label class="block text-sm font-medium mb-2">Country</label>
-                <select id="country" class="w-full border border-border rounded-lg px-4 py-3 text-white focus:outline-none focus:border-primary" style="background-color: #1a1f35">
+                <select id="country" class="w-full border border-border rounded-lg px-4 py-3 text-white focus:outline-none focus:border-primary" style="background-color: #ffffff">
                     <option value="">-- Select Country --</option>
                 </select>
             </div>
             <div>
                 <label class="block text-sm font-medium mb-2">Study Duration (years)</label>
-                <input type="number" id="duration" min="1" max="8" value="1" class="w-full border border-border rounded-lg px-4 py-3 text-white focus:outline-none focus:border-primary" style="background-color: #1a1f35">
+                <input type="number" id="duration" min="1" max="8" value="1" class="w-full border border-border rounded-lg px-4 py-3 text-white focus:outline-none focus:border-primary" style="background-color: #ffffff">
             </div>
             <div>
                 <label class="block text-sm font-medium mb-2">Accommodation Type</label>
-                <select id="accommodation" class="w-full border border-border rounded-lg px-4 py-3 text-white focus:outline-none focus:border-primary" style="background-color: #1a1f35">
+                <select id="accommodation" class="w-full border border-border rounded-lg px-4 py-3 text-white focus:outline-none focus:border-primary" style="background-color: #ffffff">
                     <option value="shared">Shared Apartment</option>
                     <option value="private">Private Housing</option>
                     <option value="campus">On-Campus Housing</option>
@@ -269,8 +269,8 @@
                 labels: ['Tuition', 'Accommodation', 'Food', 'Transport', 'Personal'],
                 datasets: [{
                     data: [tuition, accommodation, food, transport, personal],
-                    backgroundColor: ['#64c8ff', '#34d399', '#fb923c', '#f472b6', '#a855f7'],
-                    borderColor: '#1a1f35',
+                    backgroundColor: ['#0e7490', '#34d399', '#fb923c', '#f472b6', '#a855f7'],
+                    borderColor:  '#1a1f35',
                     borderWidth: 2
                 }]
             },
@@ -278,7 +278,7 @@
                 responsive: true,
                 maintainAspectRatio: false,
                 plugins: {
-                    legend: { position: 'bottom', labels: { color: '#fff', padding: 20 } }
+                    legend: { position: 'bottom', labels: { color:  '#fff', padding: 20 } }
                 }
             }
         });

@@ -4,23 +4,23 @@
 
 {% block dashboard_content %}
 <style>
-    .requirement-item { padding: 1rem; background: rgba(100, 200, 255, 0.05); border-left: 4px solid #64c8ff; border-radius: 6px; transition: all 0.3s; margin-bottom: 0.75rem; }
+    .requirement-item { padding: 1rem; background: rgba(100, 200, 255, 0.05); border-left: 4px solid #0e7490; border-radius: 6px; transition: all 0.3s; margin-bottom: 0.75rem; }
     .requirement-item.completed { background: rgba(52, 211, 153, 0.05); border-left-color: #34d399; }
     .requirement-item input[type="checkbox"]:checked ~ .requirement-content { opacity: 0.6; }
     .requirement-content { flex: 1; }
-    .importance-critical { color: #ef4444; }
-    .importance-high { color: #fb923c; }
-    .importance-medium { color: #f59e0b; }
-    .timeline-step { padding: 1.5rem; background: rgba(100, 200, 255, 0.05); border-left: 4px solid #64c8ff; border-radius: 6px; position: relative; margin-bottom: 1rem; }
+    .importance-critical { color: #b91c1c; }
+    .importance-high { color: #c2410c; }
+    .importance-medium { color: #b45309; }
+    .timeline-step { padding: 1.5rem; background: rgba(100, 200, 255, 0.05); border-left: 4px solid #0e7490; border-radius: 6px; position: relative; margin-bottom: 1rem; }
     .timeline-step::before { content: ''; position: absolute; left: -2px; top: -20px; width: 4px; height: 20px; background: none; }
     .timeline-step:first-child::before { display: none; }
     .progress-ring { width: 80px; height: 80px; border-radius: 50%; background: none; display: flex; align-items: center; justify-content: center; }
-    .progress-text { font-size: 1.75rem; font-weight: bold; color: #34d399; }
+    .progress-text { font-size: 1.75rem; font-weight: bold; color: #047857; }
     .visa-type-card { padding: 1.5rem; background: none; border: 1px solid rgba(100, 200, 255, 0.2); border-radius: 8px; }
     .key-dates { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 1rem; }
     .date-card { padding: 1rem; background: rgba(100, 200, 255, 0.05); border-radius: 6px; text-align: center; }
-    .date-event { font-weight: bold; color: #64c8ff; margin-bottom: 0.5rem; }
-    .date-value { color: #999; font-size: 0.875rem; }
+    .date-event { font-weight: bold; color: #0e7490; margin-bottom: 0.5rem; }
+    .date-value { color: #475569; font-size: 0.875rem; }
     .contact-card { padding: 1.5rem; background: rgba(100, 200, 255, 0.05); border-radius: 8px; }
     .checklist-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 1rem; }
 </style>
@@ -39,7 +39,7 @@
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
                 <label class="block text-sm font-medium mb-2">Country</label>
-                <select id="visaCountry" class="w-full border border-border rounded-lg px-4 py-3 text-white focus:outline-none focus:border-primary" style="background-color: #1a1f35">
+                <select id="visaCountry" class="w-full border border-border rounded-lg px-4 py-3 text-white focus:outline-none focus:border-primary" style="background-color: #ffffff">
                     <option value="">-- Select Country --</option>
                     <option value="Australia">Australia</option>
                     <option value="Ethiopia">Ethiopia</option>
