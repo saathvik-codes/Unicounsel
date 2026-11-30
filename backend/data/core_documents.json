@@ -1,0 +1,53 @@
+{
+ "note": "Nearly every country asks for these. The country's official page below has the exact list, which can differ by nationality and course.",
+ "groups": [
+  {
+   "heading": "Identity",
+   "items": [
+    "Passport valid for the whole stay, plus a few months",
+    "Recent passport-style photographs to the country's size rules",
+    "Birth certificate, if the form asks for it"
+   ]
+  },
+  {
+   "heading": "Your place on a course",
+   "items": [
+    "Offer or acceptance letter from the university",
+    "Proof you paid any deposit or tuition the offer asks for",
+    "Academic transcripts and certificates",
+    "Statement of purpose or study plan"
+   ]
+  },
+  {
+   "heading": "Language",
+   "items": [
+    "English test result (IELTS, TOEFL or the test the university accepts), or proof of an exempt degree"
+   ]
+  },
+  {
+   "heading": "Money",
+   "items": [
+    "Bank statements or a sponsor's letter showing you can cover tuition and living costs",
+    "Scholarship award letter, if you have one",
+    "Proof of where the funds came from"
+   ]
+  },
+  {
+   "heading": "Health and safety",
+   "items": [
+    "Health insurance for the length of the course",
+    "Medical examination or vaccination record, if the country requires it",
+    "Police clearance certificate, if the country requires it"
+   ]
+  },
+  {
+   "heading": "Before you travel",
+   "items": [
+    "Visa application fee receipt",
+    "Visa interview or biometrics appointment confirmation",
+    "Accommodation booking or address for your first weeks",
+    "Return or onward travel plan, if asked"
+   ]
+  }
+ ]
+}

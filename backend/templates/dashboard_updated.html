@@ -17,12 +17,12 @@
                 
                 <a href="/favorites" class="flex items-center px-4 py-3 rounded-lg hover:bg-primary/10 text-text transition-colors">
                     <i class="fas fa-heart w-5 mr-3"></i>
-                    <span>My Favorites</span>
+                    <span>Saved</span>
                 </a>
                 
                 <a href="/perfect-matches" class="flex items-center px-4 py-3 rounded-lg hover:bg-primary/10 text-text transition-colors">
                     <i class="fas fa-star w-5 mr-3"></i>
-                    <span>Perfect Matches</span>
+                    <span>Matches</span>
                 </a>
                 
                 <div class="pt-4 mt-4 border-t border-border">
@@ -30,26 +30,28 @@
                     
                     <a href="/fee-comparison" class="flex items-center px-4 py-3 rounded-lg hover:bg-primary/10 text-text transition-colors">
                         <i class="fas fa-dollar-sign w-5 mr-3"></i>
-                        <span>Fee Comparison</span>
+                        <span>Compare</span>
                     </a>
                     
                     <a href="/location-explorer" class="flex items-center px-4 py-3 rounded-lg hover:bg-primary/10 text-text transition-colors">
                         <i class="fas fa-map-marker-alt w-5 mr-3"></i>
-                        <span>Location Explorer</span>
+                        <span>Campus</span>
                     </a>
                     
+                    <a href="/visa" class="flex items-center px-4 py-3 rounded-lg hover:bg-primary/10 text-text transition-colors"><i class="fas fa-passport w-5 mr-3"></i><span>Visa</span></a>
+
                     <a href="/cost-calculator" class="flex items-center px-4 py-3 rounded-lg hover:bg-primary/10 text-text transition-colors">
                         <i class="fas fa-calculator w-5 mr-3"></i>
-                        <span>Cost Calculator</span>
+                        <span>Budget</span>
                     </a>
                     
                     <a href="/universities" class="flex items-center px-4 py-3 rounded-lg hover:bg-primary/10 text-text transition-colors">
                         <i class="fas fa-university w-5 mr-3"></i>
-                        <span>University Explorer</span>
+                        <span>Universities</span>
                     </a>
                     <a href="/scholarships" class="flex items-center px-4 py-3 rounded-lg hover:bg-primary/10 text-text transition-colors">
                         <i class="fas fa-award w-5 mr-3"></i>
-                        <span>Scholarship Finder</span>
+                        <span>Scholarships</span>
                     </a>
                 </div>
                 
@@ -87,16 +89,16 @@
                     <h1 class="text-3xl font-bold md:text-4xl">Welcome back, {{ user.username|title if user else 'Student' }}</h1>
                     <p class="mt-1 text-muted" id="dash-sub">Loading your matches...</p>
                 </div>
-                <a href="/perfect-matches" class="btn-primary text-sm">See all matches <i class="fas fa-arrow-right ml-2"></i></a>
+                <a href="/perfect-matches" class="btn-primary text-sm">All matches <i class="fas fa-arrow-right ml-2"></i></a>
             </header>
 
 
             <dl class="grid grid-cols-2 gap-x-8 gap-y-5 lg:grid-cols-5" id="dash-stats">
-                <div class="dash-stat"><dt>Matched universities</dt><dd data-k="matches">-</dd></div>
+                <div class="dash-stat"><dt>Universities matched</dt><dd data-k="matches">-</dd></div>
                 <div class="dash-stat"><dt>Strong matches (80%+)</dt><dd data-k="strong">-</dd></div>
                 <div class="dash-stat"><dt>Average match</dt><dd data-k="average_score">-</dd></div>
                 <div class="dash-stat"><dt>Saved</dt><dd data-k="favorites">-</dd></div>
-                <div class="dash-stat"><dt>With scholarships</dt><dd data-k="with_scholarships">-</dd></div>
+                <div class="dash-stat"><dt>With fee records</dt><dd data-k="with_fees">-</dd></div>
             </dl>
 
             <div class="grid gap-8 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
@@ -108,7 +110,7 @@
                         <div class="py-12 text-center text-muted"><i class="fas fa-spinner fa-spin mb-3 text-3xl text-primary"></i><p>Loading your top matches...</p></div>
                     </div>
                     </div>
-                    <div id="dash-live" class="space-y-6"></div>
+                    
                 </section>
 
                 <div class="space-y-8">
@@ -132,10 +134,11 @@
             <section aria-labelledby="tools-h">
                 <h2 id="tools-h" class="mb-3 text-xl font-bold">Tools to plan the rest</h2>
                 <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                    <a href="/cost-calculator" class="tool-link"><i class="fas fa-calculator"></i><b>Cost calculator</b><span>Tuition plus living costs</span></a>
+                    <a href="/cost-calculator" class="tool-link"><i class="fas fa-calculator"></i><b>Budget</b><span>Tuition plus living costs</span></a>
                     <a href="/scholarships" class="tool-link"><i class="fas fa-award"></i><b>Scholarships</b><span>Funding you can apply for</span></a>
-                    <a href="/location-explorer" class="tool-link"><i class="fas fa-map-location-dot"></i><b>Around campus</b><span>Food, transport, step-free access</span></a>
-                    <a href="/fee-comparison" class="tool-link"><i class="fas fa-scale-balanced"></i><b>Compare fees</b><span>Side by side</span></a>
+                    <a href="/visa" class="tool-link"><i class="fas fa-passport"></i><b>Visa</b><span>What to prepare, step by step</span></a>
+                    <a href="/location-explorer" class="tool-link"><i class="fas fa-map-location-dot"></i><b>Campus</b><span>Food, transport, step-free access</span></a>
+                    <a href="/fee-comparison" class="tool-link"><i class="fas fa-scale-balanced"></i><b>Compare</b><span>Side by side</span></a>
                 </div>
             </section>
         </div>
@@ -189,25 +192,18 @@
                 : 'Finish the profile questions to see matches picked for you.';
 
             const sub = document.getElementById('top-sub');
-            const wantedAll = d.coverage.missing.length > 0 && d.coverage.missing.length === (d.profile.countries || '').split(/[,;]/).filter((x) => x.trim()).length;
-            sub.textContent = wantedAll ? `None of these are in ${d.coverage.missing.join(' or ')}. They are the closest fits among universities where we hold fees and scholarships. Your countries are listed below.` : d.coverage.missing.length ? `Fees and scholarships are on file for ${d.coverage.countries.join(' and ')}. ${d.coverage.missing.join(', ')} appear below.` : '';
+            const partial = d.top_matches.some((m) => m.partial);
+            sub.textContent = partial ? 'Universities marked Estimated are scored on your countries, your field and estimated living costs. Their tuition is not published in open data.' : '';
             sub.classList.toggle('hidden', !sub.textContent);
-            document.getElementById('dash-live').innerHTML = d.live_countries.map((c) => `
-                <div>
-                    <h2 class="text-xl font-bold">Leading universities in ${esc(c.country)}</h2>
-                    <p class="mb-3 text-sm text-muted">${c.total.toLocaleString()} universities listed live from OpenAlex, ranked by research output.${c.price_level ? ` Everyday costs there run at ${Math.round(c.price_level)}% of US levels (World Bank).` : ''} Tuition and scholarships are not in open data, so check each website.</p>
-                    <ul class="grid gap-3 sm:grid-cols-2">${c.universities.map((u) => `<li class="rounded-xl border border-border bg-card p-4"><a href="/university/${esc(u.id)}" class="block font-semibold text-ink hover:underline">${esc(u.name)}</a><span class="text-sm text-muted">${esc(u.city)}${u.city ? ' &middot; ' : ''}${u.papers.toLocaleString()} papers</span><a class="mt-2 inline-block text-sm font-semibold text-primary" href="/university/${esc(u.id)}">Photos, fees and what is nearby</a></li>`).join('')}</ul>
-                </div>`).join('');
-
             box.innerHTML = d.top_matches.length ? d.top_matches.map((m) => {
                 const tone = m.match_score >= 90 ? 'bg-emerald-100 text-emerald-800' : m.match_score >= 80 ? 'bg-cyan-100 text-cyan-800' : m.match_score >= 70 ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-700';
-                const cost = money(m.total_cost);
+                const cost = money(m.total_cost) || (m.living_cost ? money(m.living_cost) : null);
                 return `<article class="match-row">
                     <div class="min-w-0">
-                        <div class="flex flex-wrap items-center gap-2"><h3 class="text-lg font-semibold">${esc(m.name)}</h3><span class="rounded-full px-2.5 py-0.5 text-xs font-semibold ${tone}">${m.match_score}% match</span></div>
+                        <div class="flex flex-wrap items-center gap-2"><h3 class="text-lg font-semibold">${esc(m.name)}</h3><span class="rounded-full px-2.5 py-0.5 text-xs font-semibold ${tone}">${m.match_score}% match</span>${m.partial ? '<span class="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600">Estimated</span>' : ''}</div>
                         <p class="mt-1 text-sm text-muted"><i class="fas fa-location-dot mr-1.5"></i>${esc([m.city, m.country].filter(Boolean).join(', '))}${m.course ? ' &middot; ' + esc(m.course) : ''}</p>
                         ${m.match_reason ? `<p class="mt-1 text-sm text-muted">${esc(m.match_reason)}</p>` : ''}
-                        <p class="mt-2 text-sm">${cost ? `<b class="text-primary">${cost}</b> <span class="text-muted">a year</span>` : '<span class="text-muted">Cost not published</span>'}${m.scholarships ? ' <span class="ml-3 text-amber-700"><i class="fas fa-award mr-1"></i>Scholarships available</span>' : ''}</p>
+                        <p class="mt-2 text-sm">${cost ? `<b class="text-primary">${cost}</b> <span class="text-muted">a year${m.total_cost ? '' : ' living costs, estimated'}</span>` : '<span class="text-muted">Cost not published</span>'}${m.scholarships ? ' <span class="ml-3 text-amber-700"><i class="fas fa-award mr-1"></i>Scholarships available</span>' : ''}</p>
                     </div>
                     <div class="flex items-center gap-2">
                         <button type="button" onclick="toggleFavorite('${esc(m.id)}')" aria-pressed="${m.is_favorite}" aria-label="${m.is_favorite ? 'Remove from saved' : 'Save'} ${esc(m.name)}" class="grid h-10 w-10 place-items-center rounded-lg border border-border hover:bg-primary/10"><i class="${m.is_favorite ? 'fas text-red-500' : 'far'} fa-heart"></i></button>
@@ -220,7 +216,7 @@
                 `<li><a class="step" href="${esc(s.href)}"><i class="${s.done === true ? 'fas fa-circle-check text-emerald-600' : s.done === false ? 'far fa-circle text-slate-400' : 'fas fa-arrow-right text-primary'}"></i><span class="${s.done === true ? 'text-muted line-through' : ''}">${esc(s.label)}</span></a></li>`).join('');
 
             document.getElementById('dash-countries').innerHTML = d.countries.length ? d.countries.map((c) =>
-                `<li class="flex items-start justify-between gap-3 text-sm"><div><b class="block">${esc(c.country)}</b><span class="text-muted">${c.listed ? c.listed.toLocaleString() + ' universities listed' : 'Not found in the world list'}</span></div><span class="rounded-full px-2.5 py-0.5 text-xs font-semibold ${c.with_fees ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-700'}">${c.with_fees ? c.with_fees + ' with fees' : 'Fees not on file'}</span></li>`).join('') : '<li class="text-sm text-muted">Choose countries in your profile questions and they will show here.</li>';
+                `<li class="flex items-start justify-between gap-3 text-sm"><div><b class="block">${esc(c.country)}</b><span class="text-muted">${c.matched.toLocaleString()} matched of ${c.listed.toLocaleString()} universities</span></div><span class="rounded-full px-2.5 py-0.5 text-xs font-semibold ${c.with_fees ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-700'}">${c.with_fees ? c.with_fees + ' with fee records' : 'Estimated'}</span></li>`).join('') : '<li class="text-sm text-muted">Choose countries in your profile questions and they will show here.</li>';
 
             const p = d.profile, rows = [['Studying', [p.level, p.stream].filter(Boolean).join(' in ')], ['Countries', p.countries], ['Yearly budget', p.budget_max ? '$' + Number(p.budget_max).toLocaleString() : ''], ['Start', p.start]].filter((r) => r[1]);
             document.getElementById('dash-profile').innerHTML = rows.length ? rows.map(([k, v]) => `<div class="flex justify-between gap-4"><dt class="text-muted">${k}</dt><dd class="text-right font-medium">${esc(v)}</dd></div>`).join('') : '<p class="text-muted">Your answers will show up here.</p>';

@@ -84,14 +84,14 @@
         const b = e.target.closest('[data-check]'); if (!b) return;
         const out = b.closest('.sf-uni').querySelector('[data-out]'); out.hidden = false; out.innerHTML = '<i class="fas fa-spinner fa-spin mr-1"></i>Reading their scholarship pages...'; b.disabled = true;
         try {
-            const r = await (await fetch('/api/scholarships/lookup?uni_id=' + encodeURIComponent(b.dataset.check))).json();
+            const res = await fetch('/api/scholarships/lookup?uni_id=' + encodeURIComponent(b.dataset.check)); if (!(res.headers.get('content-type') || '').includes('json')) throw new Error('slow'); const r = await res.json();
             let html = '';
             if (r.on_file && r.on_file.length) html += `<p class="font-semibold">Named in our records</p><ul>${r.on_file.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>`;
             if (r.found) html += `<p class="mt-2 font-semibold">Listed on <a href="${esc(r.page)}" target="_blank" rel="noopener">their site</a> (read ${esc(r.checked_at)})</p><ul>${r.items.map((i) => `<li><a class="font-semibold" href="${esc(i.url)}" target="_blank" rel="noopener">${esc(i.name)}</a>${i.amount ? ` &middot; ${esc(i.currency || '')} ${Math.round(i.amount).toLocaleString()}` : ''}${i.deadline ? ` &middot; closes ${esc(i.deadline)}` : ''}<div>${i.kind.map((k) => `<span class="sf-tag">${esc(k)}</span>`).join('')}</div></li>`).join('')}</ul>`;
             else html += `<p class="mt-2 text-muted">${esc(r.note || 'Nothing found.')}</p>`;
-            if (r.website) html += `<p class="mt-2"><a class="font-semibold" href="${esc(r.website)}" target="_blank" rel="noopener">Open their website</a></p>`;
+            if (r.website) { let host = ''; try { host = new URL(r.website).hostname.replace(/^www\./, ''); } catch (x) {} html += `<p class="mt-2 flex flex-wrap gap-4"><a class="font-semibold" href="${esc(r.website)}" target="_blank" rel="noopener">Their website</a>${host ? `<a class="font-semibold" href="https://www.google.com/search?q=${encodeURIComponent('site:' + host + ' scholarships international students')}" target="_blank" rel="noopener">Search their scholarships</a>` : ''}</p>`; }
             out.innerHTML = html;
-        } catch (err) { out.textContent = 'Could not check right now.'; }
+        } catch (err) { out.innerHTML = '<span class="text-muted">That took too long. Try once more.</span>'; }
         b.disabled = false;
     });
     $('more').addEventListener('click', () => { page += 1; universities(false); });

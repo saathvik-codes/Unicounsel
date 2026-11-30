@@ -6,7 +6,7 @@ Nothing is a fixed score for a category, so two universities only tie when they 
 import json
 import re
 
-MATCHER_VERSION = 2
+MATCHER_VERSION = 3
 
 WEIGHTS = {'field': 22, 'budget': 22, 'country': 18, 'level': 12, 'academics': 12, 'english': 8, 'scholarship': 6}
 
@@ -201,3 +201,93 @@ def score_university(answers, uni):
 
     score = sum(WEIGHTS[k] * parts[k] for k in WEIGHTS)
     return round(min(100.0, score), 1), reasons[:3]
+
+
+# interest keyword -> the OpenAlex research fields that measure it
+OPENALEX_FIELDS = {
+    ("computer", "software", "informatics", "artificial", "cyber", "programming", "data science", "machine learning", "information technology"): {"Computer Science"},
+    ("engineering", "mechanical", "civil", "electrical", "aerospace", "mechatronic", "chemical eng"): {"Engineering"},
+    ("business", "commerce", "management", "mba", "accounting", "finance", "marketing", "economics", "entrepreneur"): {"Business, Management and Accounting", "Economics, Econometrics and Finance"},
+    ("medicine", "medical", "nursing", "health", "pharmacy", "dental", "biomedical", "clinical"): {"Medicine", "Nursing", "Health Professions", "Dentistry", "Pharmacology, Toxicology and Pharmaceutics"},
+    ("psychology", "counselling", "behaviour"): {"Psychology"},
+    ("law", "legal", "justice", "criminology", "politic", "sociology", "social work", "education", "teaching"): {"Social Sciences"},
+    ("art", "design", "creative", "media", "film", "music", "architecture", "communication", "humanities", "literature", "history", "language"): {"Arts and Humanities"},
+    ("physics", "astronomy"): {"Physics and Astronomy"}, ("chemistry",): {"Chemistry"}, ("mathematics", "maths", "statistics"): {"Mathematics"},
+    ("biology", "biotech", "genetics", "agricultur", "life science"): {"Biochemistry, Genetics and Molecular Biology", "Agricultural and Biological Sciences", "Immunology and Microbiology", "Neuroscience"},
+    ("environment", "sustainab", "climate", "geology", "earth"): {"Environmental Science", "Earth and Planetary Sciences"},
+}
+# for the broad "Social Sciences" and "Computer Science" fields, narrow by subfield when the interest is specific
+SUBFIELD_HINTS = {"law": "law", "legal": "law", "education": "education", "teaching": "education", "politic": "political", "sociology": "sociology", "data science": "artificial intelligence|information systems|computer", "machine learning": "artificial intelligence", "artificial": "artificial intelligence", "cyber": "security|computer networks|information systems"}
+
+
+def _interest_matchers(wanted):
+    """(research fields, extra words) that count as the student's interests. A university's work in these is measured from its topic counts."""
+    fields, words, subs = set(), set(), []
+    for interest in _list(wanted):
+        low = interest.lower()
+        matched = False
+        for keys, fs in OPENALEX_FIELDS.items():
+            if any(k in low for k in keys):
+                fields |= fs
+                matched = True
+        for k, sub in SUBFIELD_HINTS.items():
+            if k in low:
+                subs.append(sub)
+        if not matched:
+            words.update(w for w in re.findall(r"[a-z]{4,}", low) if w not in ("science", "studies", "technology", "management"))
+    return fields, words, subs
+
+
+def field_hits(wanted, topics):
+    """(papers in the student's interests, share of all the university's papers) from its OpenAlex topic counts."""
+    fields, words, subs = _interest_matchers(wanted)
+    total = sum(t["count"] for t in topics)
+    if not (fields or words) or not total:
+        return None
+    sub_rx = re.compile("|".join(subs), re.I) if subs else None
+
+    def hit(t):
+        if t["field"] in fields:
+            return not sub_rx or t["field"] not in ("Social Sciences", "Computer Science") or bool(sub_rx.search(t["subfield"] + " " + t["name"]))
+        return any(w in f"{t['name']} {t['subfield']}".lower() for w in words)
+
+    n = sum(t["count"] for t in topics if hit(t))
+    return n, n / total
+
+
+def rank_live(answers, universities, living_estimate):
+    """Score every university in the student's chosen countries using only what open data tells us:
+    how strong it is in the student's field (both how large its output is there and how much of its work it is),
+    and whether estimated living costs fit the budget. Tuition, entry requirements and scholarships are not in open data,
+    so they are left out rather than guessed. Scores run from 30 to 90: three known factors are not seven."""
+    import math
+    universities = [u for u in universities if u.get("papers", 0) >= 300]  # a research institute with a handful of papers is not a university to apply to
+    hits = {u["id"]: field_hits(answers.get("question_3_preferred_stream"), u["topics"]) for u in universities}
+    known = [h for h in hits.values() if h]
+    best_hit = max([h[0] for h in known] or [0])
+    best_share = max([h[1] for h in known] or [0])
+    high = float(answers.get("question_5_budget_max") or 0) or 100000.0
+    fit = None
+    if living_estimate:
+        fit = 1.0 if living_estimate <= 0.4 * high else max(0.0, 1 - (living_estimate - 0.4 * high) / (0.8 * high))
+    out = []
+    for u in universities:
+        reasons = [f"In {u['country']}, one of your chosen countries"]
+        h = hits[u["id"]]
+        fs = None
+        if h and best_hit:
+            size = math.log1p(h[0]) / math.log1p(best_hit)
+            share = h[1] / best_share if best_share else 0
+            fs = 0.6 * size + 0.4 * min(1.0, share)
+            if fs >= 0.55:
+                reasons.append(f"Strong in your field: about {h[0]:,} papers there, {h[1] * 100:.0f}% of its output")
+            elif h[0]:
+                reasons.append(f"Some work in your field ({h[0]:,} papers)")
+        blend = fs if fit is None else (fit if fs is None else 0.75 * fs + 0.25 * fit)
+        score = 30 + 60 * (blend if blend is not None else 0.5)
+        if living_estimate:
+            reasons.append(f"Living costs about ${living_estimate:,.0f} a year (estimated)" + (", inside your budget" if fit and fit >= 0.9 else ""))
+        reasons.append("Tuition is not published in open data")
+        out.append((u, round(min(90.0, score), 1), reasons[:4]))
+    out.sort(key=lambda x: (-x[1], -x[0]["citations"]))
+    return out

@@ -1,0 +1,94 @@
+{% extends "dashboard_updated.html" %}
+{% block title %}Visa - UniCounsel{% endblock %}
+
+{% block dashboard_content %}
+<div class="mx-auto max-w-4xl space-y-6" id="visa-root" data-chosen="{{ chosen|join(',') }}">
+    <header>
+        <h1 class="text-3xl font-bold md:text-4xl">Visa</h1>
+        <p class="mt-1 text-muted">Choose where you will study. We read the country's own immigration pages for what they ask, and keep a checklist you can tick off as you gather each document.</p>
+    </header>
+
+    <label class="block max-w-sm text-sm font-semibold">Country
+        <select id="country" class="mt-1 w-full"><option value="">Choose a country</option></select>
+    </label>
+
+    <div id="empty" class="vz-box text-center text-muted"><i class="fas fa-passport mb-2 text-3xl"></i><p>Pick a country to see what to prepare.</p></div>
+
+    <div id="body" hidden class="space-y-6">
+        <section class="vz-box" aria-labelledby="prog-h">
+            <div class="flex flex-wrap items-center justify-between gap-2"><h2 id="prog-h" class="text-lg font-bold">Your progress</h2><span id="prog-text" class="text-sm text-muted" role="status"></span></div>
+            <div class="vz-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100"><i id="prog-bar"></i></div>
+        </section>
+
+        <section class="vz-box" id="official" aria-labelledby="off-h">
+            <h2 id="off-h" class="mb-1 text-lg font-bold">What <span id="cname"></span> asks for</h2>
+            <p class="mb-3 text-sm text-muted" id="off-meta"></p>
+            <div id="off-groups"></div>
+        </section>
+
+        <section class="vz-box" aria-labelledby="core-h">
+            <h2 id="core-h" class="mb-1 text-lg font-bold">General checklist</h2>
+            <p class="mb-3 text-sm text-muted" id="core-note"></p>
+            <div id="core-groups"></div>
+        </section>
+    </div>
+</div>
+<style>
+    .vz-box { border: 1px solid var(--uc-line); border-radius: 12px; background: #fff; padding: 1.35rem; }
+    .vz-bar { height: .6rem; margin-top: .75rem; border-radius: 99px; background: #e2e8f0; overflow: hidden; } .vz-bar i { display: block; height: 100%; width: 0; background: var(--uc-accent); transition: width .25s; }
+    .vz-group h3 { margin: 1rem 0 .4rem; font-size: 1rem; } .vz-group:first-child h3 { margin-top: 0; }
+    .vz-item { display: flex; gap: .7rem; align-items: flex-start; padding: .45rem 0; border-top: 1px solid var(--uc-line); cursor: pointer; font-size: .93rem; font-weight: 400; }
+    .vz-item input { margin-top: .25rem; width: 1.15rem; height: 1.15rem; min-height: 0; flex: none; }
+    .vz-item.done span { color: #64748b; text-decoration: line-through; }
+</style>
+<script>
+(function () {
+    const $ = (id) => document.getElementById(id);
+    const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    let code = '', done = new Set();
+    const key = async (label) => { const b = new TextEncoder().encode(label.toLowerCase()); const h = await crypto.subtle.digest('SHA-1', b); return [...new Uint8Array(h)].map((x) => x.toString(16).padStart(2, '0')).join('').slice(0, 12); };
+
+    async function countries() {
+        const d = await (await fetch('/api/countries')).json();
+        $('country').innerHTML += (d.countries || []).map((c) => `<option value="${c.code}">${esc(c.name)}</option>`).join('');
+        const first = $('visa-root').dataset.chosen.split(',')[0];
+        if (first) { $('country').value = first; load(); }
+    }
+
+    function items(groups) {
+        return groups.map((g) => `<div class="vz-group"><h3>${esc(g.heading)}</h3>${g.items.map((i) => `<label class="vz-item"><input type="checkbox" data-label="${esc(i)}"><span>${esc(i)}</span></label>`).join('')}</div>`).join('');
+    }
+
+    async function load() {
+        code = $('country').value; if (!code) { $('body').hidden = true; $('empty').hidden = false; return; }
+        $('empty').hidden = true; $('body').hidden = false;
+        $('off-groups').innerHTML = '<p class="text-muted"><i class="fas fa-spinner fa-spin mr-1"></i>Reading the official pages...</p>'; $('core-groups').innerHTML = '';
+        try {
+            const [req, chk] = await Promise.all([fetch('/api/visa/requirements?country=' + code).then((r) => r.json()), fetch('/api/visa/checklist?country=' + code).then((r) => r.json())]);
+            done = new Set(chk.done || []); $('cname').textContent = req.name;
+            const c = req.country;
+            $('off-meta').innerHTML = c.sources && c.sources.length ? `Read from ${c.sources.map((s) => `<a href="${esc(s)}" target="_blank" rel="noopener">${esc(new URL(s).hostname)}</a>`).join(', ')} on ${esc(c.read_at)}.` : '';
+            $('off-groups').innerHTML = c.found ? items(c.groups) : `<p class="text-muted">${esc(c.note || 'Nothing could be read.')}</p>${c.sources && c.sources[0] ? `<p class="mt-2"><a class="font-semibold" href="${esc(c.sources[0])}" target="_blank" rel="noopener">Open the official page <i class="fas fa-arrow-up-right-from-square ml-1"></i></a></p>` : ''}`;
+            $('core-note').textContent = req.core.note; $('core-groups').innerHTML = items(req.core.groups);
+            for (const box of document.querySelectorAll('#body input[type=checkbox]')) { const k = await key(box.dataset.label); box.dataset.key = k; if (done.has(k)) { box.checked = true; box.closest('.vz-item').classList.add('done'); } }
+            progress();
+        } catch (e) { $('off-groups').innerHTML = '<p class="text-muted">Could not load this country. Try again in a moment.</p>'; }
+    }
+
+    function progress() {
+        const boxes = [...document.querySelectorAll('#core-groups input, #off-groups input')], n = boxes.filter((b) => b.checked).length;
+        const pct = boxes.length ? Math.round(n / boxes.length * 100) : 0;
+        $('prog-bar').style.width = pct + '%'; $('prog-text').textContent = `${n} of ${boxes.length} ready`; document.querySelector('.vz-bar').setAttribute('aria-valuenow', pct);
+    }
+
+    $('body').addEventListener('change', async (e) => {
+        const b = e.target.closest('input[type=checkbox]'); if (!b) return;
+        b.closest('.vz-item').classList.toggle('done', b.checked); progress();
+        try { await fetch('/api/visa/checklist', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ country: code, label: b.dataset.label, done: b.checked }) }); }
+        catch (err) { b.checked = !b.checked; b.closest('.vz-item').classList.toggle('done', b.checked); progress(); }
+    });
+    $('country').addEventListener('change', load);
+    countries();
+})();
+</script>
+{% endblock %}

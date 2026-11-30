@@ -9,6 +9,7 @@ from flask import Flask, render_template, jsonify, request, redirect, url_for, s
 from werkzeug.security import generate_password_hash, check_password_hash
 from dotenv import load_dotenv
 import os
+import hashlib
 import json
 import time
 import re
@@ -18,7 +19,7 @@ from pathlib import Path
 from authlib.integrations.flask_client import OAuth
 from db_config import get_db_connection, create_database, create_tables
 import matcher
-from adapters import fees, media, official, places
+from adapters import fees, media, official, places, universe
 from adapters import scholarships as scholarships_adapter
 from university_store import uni_store
 import live_data
@@ -856,6 +857,79 @@ def ensure_matches(user_id):
 
 # ============ Perfect Matches & Dashboard Routes ============
 
+_ALIASES = {'usa': 'US', 'united states': 'US', 'us': 'US', 'america': 'US', 'uk': 'GB', 'united kingdom': 'GB', 'england': 'GB', 'uae': 'AE'}
+
+
+def _chosen_codes(answers):
+    """ISO codes of the countries the student picked."""
+    codes = []
+    for wanted in matcher._list((answers or {}).get('question_1_preferred_countries')):
+        code = _ALIASES.get(wanted.lower()) or next((c['code'] for c in live_data.countries() if c['name'].lower() == wanted.lower()), None)
+        if code and code not in codes:
+            codes.append(code)
+    return codes
+
+
+def _norm_name(name):
+    return re.sub(r'[^a-z0-9]+', ' ', (name or '').lower()).strip()
+
+
+def _stored_matches(user_id):
+    """Matches we scored from our own university records (these have fees, scholarships and entry requirements), one per university."""
+    conn = get_db_connection()
+    try:
+        cur = conn.cursor()
+        cur.execute("""
+            SELECT u.university_id, u.university_name, u.country, u.city, u.course, u.tuition_fee_annual, u.living_cost_annual, u.total_estimated_cost,
+                   u.scholarships, u.official_website, u.image_url, m.match_score, m.match_reason, m.is_shortlisted
+            FROM university_matches m JOIN universities u ON u.id = m.university_id
+            WHERE m.user_id = ? ORDER BY m.match_score DESC, m.id""", (user_id,))
+        rows = [dict(r) for r in cur.fetchall()]
+        cur.execute('SELECT university_id_str FROM user_favorites WHERE user_id = ?', (user_id,))
+        favs = {str(r[0]) for r in cur.fetchall()}
+    finally:
+        conn.close()
+    seen, out = set(), []
+    for r in rows:
+        key = _norm_name(r.get('university_name'))
+        if key and key not in seen:
+            seen.add(key)
+            out.append({
+                'id': str(r['university_id']), 'name': r['university_name'], 'country': r.get('country') or '', 'city': r.get('city') or '', 'course': r.get('course') or '',
+                'match_score': round(float(r.get('match_score') or 0)), 'match_reason': r.get('match_reason') or '', 'partial': False,
+                'tuition_fee': parse_cost_str(r.get('tuition_fee_annual')), 'living_cost': parse_cost_str(r.get('living_cost_annual')), 'total_cost': parse_cost_str(r.get('total_estimated_cost')),
+                'scholarships': r.get('scholarships') or None, 'website': r.get('official_website') or '', 'image_url': r.get('image_url') or '',
+                'is_favorite': str(r['university_id']) in favs, 'is_shortlisted': bool(r.get('is_shortlisted')), '_key': key})
+    return out, favs
+
+
+def all_matches(user_id):
+    """Every university in the student's chosen countries, scored. Universities we hold records for are scored on seven factors;
+    the rest on the three that open data can answer, and are marked partial."""
+    ensure_matches(user_id)
+    answers = get_onboarding_answers(user_id) or {}
+    stored, favs = _stored_matches(user_id)
+    seen = {m['_key'] for m in stored}
+    live = []
+    for code in _chosen_codes(answers):
+        est = _cost_estimate(code)
+        living = ((est or {}).get('living') or {}).get('amount')
+        unis = [u for u in universe.country(code)['results'] if u['name'] and _norm_name(u['name']) not in seen]
+        for u, score, reasons in matcher.rank_live(answers, unis, living):
+            live.append({
+                'id': u['id'], 'name': u['name'], 'country': u['country'] or '', 'city': u['city'] or '', 'course': '', 'match_score': round(score), 'match_reason': '; '.join(reasons), 'partial': True,
+                'tuition_fee': None, 'living_cost': living, 'total_cost': None, 'scholarships': None, 'website': u['website'] or '', 'image_url': '',
+                'is_favorite': u['id'] in favs, 'is_shortlisted': False, '_key': _norm_name(u['name'])})
+    # records we hold are only relevant when their country was chosen (or when nothing was chosen)
+    chosen_names = {c['name'].lower() for c in live_data.countries() if c['code'] in _chosen_codes(answers)}
+    if chosen_names:
+        stored = [m for m in stored if m['country'].lower() in chosen_names] or stored
+    merged = stored + live
+    merged.sort(key=lambda m: (-m['match_score'], m['partial'], m['name']))
+    return merged
+
+
+
 @app.route('/perfect-matches')
 @login_required
 def perfect_matches():
@@ -865,113 +939,23 @@ def perfect_matches():
 @app.route('/api/matches', methods=['GET'])
 @login_required
 def get_matches():
-    """The signed-in person's matches, best first"""
+    """The signed-in person's matches across every university in their chosen countries: ?page=1&per_page=10&countries=Canada&sort_by=match_score|name|budget"""
     user_id = session['user_id']
-    ensure_matches(user_id)
-    
-    # Get filter parameters
-    filter_countries = request.args.get('countries', '')
-    filter_budget_min = request.args.get('budget_min', type=float, default=0)
-    filter_budget_max = request.args.get('budget_max', type=float, default=1000000)
+    rows = all_matches(user_id)
+    wanted = [c.strip().lower() for c in (request.args.get('countries') or '').split(',') if c.strip()]
+    if wanted:
+        rows = [m for m in rows if m['country'].lower() in wanted]
     sort_by = request.args.get('sort_by', 'match_score')
-    page = request.args.get('page', type=int, default=1)
-    per_page = 10
-    
-    conn = get_db_connection()
-    
-    # Try database first
-    if conn:
-        try:
-            cursor = conn.cursor()
-            # Check if user has matches
-            cursor.execute("SELECT COUNT(*) FROM university_matches WHERE user_id = ?", (user_id,))
-            count_result = cursor.fetchone()
-            
-            if count_result and count_result[0] > 0:
-                # User has matches, return from database
-                query = '''
-                    SELECT u.*, m.match_score, m.match_reason, m.is_favorite, m.is_shortlisted
-                    FROM universities u
-                    JOIN university_matches m ON u.id = m.university_id
-                    WHERE m.user_id = ?
-                      AND m.id = (SELECT m2.id FROM university_matches m2 JOIN universities u2 ON u2.id = m2.university_id
-                                  WHERE m2.user_id = m.user_id AND u2.university_name = u.university_name
-                                  ORDER BY m2.match_score DESC, m2.id LIMIT 1)
-                '''
-                params = [user_id]
-                
-                # Apply filters
-                if filter_countries:
-                    countries = [c.strip() for c in filter_countries.split(',')]
-                    placeholders = ', '.join(['?'] * len(countries))
-                    query += f" AND u.country IN ({placeholders})"
-                    params.extend(countries)
-                
-                # Sorting
-                if sort_by == 'budget':
-                    query += " ORDER BY CAST(u.total_estimated_cost AS REAL) ASC"
-                elif sort_by == 'name':
-                    query += " ORDER BY u.university_name ASC"
-                else:
-                    query += " ORDER BY m.match_score DESC"
-                
-                # Count
-                count_query = query.replace(
-                    'SELECT u.*, m.match_score, m.match_reason, m.is_favorite, m.is_shortlisted',
-                    'SELECT COUNT(*) as count'
-                )
-                cursor.execute(count_query, params)
-                total = cursor.fetchone()[0]
-                
-                # Paginate
-                offset = (page - 1) * per_page
-                query += f" LIMIT ? OFFSET ?"
-                params.extend([per_page, offset])
-                
-                cursor.execute(query, params)
-                matches_rows = cursor.fetchall()
-                matches = [dict(row) for row in matches_rows]
-                
-                cursor.close()
-                conn.close()
-                
-                # Format results
-                results = []
-                for match in matches:
-                    results.append({
-                        'id': match['id'],
-                        'name': match.get('university_name') or 'University',
-                        'country': match.get('country') or 'N/A',
-                        'city': match.get('city') or 'N/A',
-                        'match_score': float(match.get('match_score') or 0),
-                        'match_reason': match.get('match_reason') or 'Good match',
-                        'tuition_fee': parse_cost_str(match.get('tuition_fee_annual')),
-                        'living_cost': parse_cost_str(match.get('living_cost_annual')),
-                        'total_cost': parse_cost_str(match.get('total_estimated_cost')),
-                        'scholarships': match.get('scholarships'),
-                        'website': match.get('official_website'),
-                        'course': match.get('course'),
-                        'is_favorite': bool(match.get('is_favorite') or 0),
-                        'is_shortlisted': bool(match.get('is_shortlisted') or 0),
-                        'image_url': match.get('image_url')
-                    })
-                
-                return jsonify({
-                    'matches': results,
-                    'total': total,
-                    'page': page,
-                    'per_page': per_page,
-                    'pages': (total + per_page - 1) // per_page
-                })
-        except Exception as e:
-            print(f"Database error in get_matches: {e}")
-            if conn:
-                try:
-                    conn.close()
-                except:
-                    pass
-    
-    return jsonify({'matches': [], 'total': 0, 'page': 1, 'per_page': per_page, 'pages': 0})
+    if sort_by == 'name':
+        rows = sorted(rows, key=lambda m: m['name'])
+    elif sort_by == 'budget':
+        rows = sorted(rows, key=lambda m: (m['total_cost'] if m['total_cost'] is not None else (m['living_cost'] if m['living_cost'] is not None else 1e12)))
+    page = max(1, request.args.get('page', type=int, default=1))
+    per_page = max(1, min(request.args.get('per_page', type=int, default=10), 100))
+    total = len(rows)
+    chunk = [{k: v for k, v in m.items() if k != '_key'} for m in rows[(page - 1) * per_page: page * per_page]]
+    return jsonify({'matches': chunk, 'total': total, 'page': page, 'per_page': per_page, 'pages': (total + per_page - 1) // per_page,
+                    'partial_count': sum(1 for m in rows if m['partial'])})
 
 
 @app.route('/dashboard')
@@ -983,111 +967,47 @@ def dashboard():
 @app.route('/api/dashboard/overview', methods=['GET'])
 @login_required
 def dashboard_overview():
-    """Everything the dashboard shows, in one call, from the signed-in person's own matches and answers.
-
-    One row per university: the same university can match through several courses, so the best-scoring course stands for it.
-    """
+    """Everything the dashboard shows, in one call: the person's matches across every university in their chosen countries."""
     user_id = session['user_id']
-    ensure_matches(user_id)
-    conn = get_db_connection()
-    if not conn:
-        return jsonify({'error': 'The database is not reachable right now'}), 503
-    try:
-        cur = conn.cursor()
-        cur.execute('''
-            SELECT u.university_id, u.university_name, u.country, u.city, u.course, u.tuition_fee_annual, u.living_cost_annual,
-                   u.total_estimated_cost, u.scholarships, u.official_website, u.image_url,
-                   m.match_score, m.match_reason, m.is_shortlisted
-            FROM university_matches m JOIN universities u ON u.id = m.university_id
-            WHERE m.user_id = ?
-            ORDER BY m.match_score DESC, m.id
-        ''', (user_id,))
-        rows = [dict(r) for r in cur.fetchall()]
-        cur.execute('SELECT university_id_str FROM user_favorites WHERE user_id = ?', (user_id,))
-        favorite_ids = {str(r[0]) for r in cur.fetchall()}
-        cur.execute("SELECT DISTINCT country FROM universities WHERE country IS NOT NULL AND country <> ''")
-        covered = sorted(str(r[0]) for r in cur.fetchall())
-        cur.close()
-    finally:
-        conn.close()
-
-    seen, unique = set(), []
-    for r in rows:
-        key = (r.get('university_name') or '').strip().lower()
-        if key and key not in seen:
-            seen.add(key)
-            unique.append(r)
-
-    def card(r):
-        return {
-            'id': str(r.get('university_id') or ''),
-            'name': r.get('university_name') or 'University',
-            'country': r.get('country') or '',
-            'city': r.get('city') or '',
-            'course': r.get('course') or '',
-            'match_score': round(float(r.get('match_score') or 0)),
-            'match_reason': r.get('match_reason') or '',
-            'total_cost': parse_cost_str(r.get('total_estimated_cost')),
-            'tuition_fee': parse_cost_str(r.get('tuition_fee_annual')),
-            'scholarships': bool(str(r.get('scholarships') or '').strip()),
-            'website': r.get('official_website') or '',
-            'image_url': r.get('image_url') or '',
-            'is_favorite': str(r.get('university_id') or '') in favorite_ids,
-            'is_shortlisted': bool(r.get('is_shortlisted')),
-        }
-
-    by_country = {}
-    for r in unique:
-        by_country[r.get('country') or 'Other'] = by_country.get(r.get('country') or 'Other', 0) + 1
+    rows = all_matches(user_id)
     answers = get_onboarding_answers(user_id) or {}
-    # Countries we hold fees and scholarships for are matched above. For the rest, list leading universities live from OpenAlex.
-    aliases = {'usa': 'US', 'united states': 'US', 'us': 'US', 'america': 'US', 'uk': 'GB', 'united kingdom': 'GB', 'england': 'GB', 'uae': 'AE'}
-    live_countries = live_data.countries()
-    live_picks = []
-    for wanted in [c for c in matcher._list(answers.get('question_1_preferred_countries')) if c.lower() not in {x.lower() for x in covered}][:4]:
-        code = aliases.get(wanted.lower()) or next((c['code'] for c in live_countries if c['name'].lower() == wanted.lower()), None)
-        found = live_data.universities(country=code, per_page=6) if code else None
-        if found and found.get('results'):
-            live_picks.append({'country': wanted, 'code': code, 'total': found.get('total', 0), 'price_level': found['results'][0].get('price_level'),
-                               'universities': [{'id': u.get('id'), 'name': u.get('name'), 'city': u.get('city') or '', 'website': u.get('website') or '', 'papers': u.get('papers') or 0} for u in found['results']]})
-    # One row per country the person cares about: how many universities exist there (live) and how many we hold fees for
-    chosen = matcher._list(answers.get('question_1_preferred_countries')) or list(by_country)
-    country_rows = []
-    for name in chosen[:6]:
-        code = aliases.get(name.lower()) or next((c['code'] for c in live_countries if c['name'].lower() == name.lower()), None)
-        listed = (live_data.universities(country=code, per_page=1) or {}).get('total') if code else None
-        costed = next((v for k, v in by_country.items() if k.lower() == name.lower()), 0)
-        country_rows.append({'country': name, 'listed': listed or 0, 'with_fees': costed})
     user = get_user_by_id(user_id) or {}
-    favorites, shortlisted = len(favorite_ids), sum(1 for r in unique if r.get('is_shortlisted'))
-    strong = sum(1 for r in unique if float(r.get('match_score') or 0) >= 80)
+    codes = _chosen_codes(answers)
+    names = {c['code']: c['name'] for c in live_data.countries()}
+    by_country = {}
+    for m in rows:
+        by_country[m['country'].lower()] = by_country.get(m['country'].lower(), 0) + 1
+
+    country_rows = []
+    for code in codes[:6]:
+        listed = (universe.country(code) or {}).get('total') or 0
+        country_rows.append({'country': names.get(code, code), 'listed': listed, 'matched': by_country.get(names.get(code, code).lower(), 0),
+                             'with_fees': sum(1 for m in rows if not m['partial'] and m['country'].lower() == names.get(code, code).lower())})
+
+    def card(m):
+        return {'id': m['id'], 'name': m['name'], 'country': m['country'], 'city': m['city'], 'course': m['course'], 'match_score': m['match_score'], 'match_reason': m['match_reason'],
+                'partial': m['partial'], 'total_cost': m['total_cost'], 'living_cost': m['living_cost'], 'scholarships': bool(m['scholarships']), 'website': m['website'],
+                'image_url': m['image_url'], 'is_favorite': m['is_favorite'], 'is_shortlisted': m['is_shortlisted']}
+
+    saved = sum(1 for m in rows if m['is_favorite'])
+    shortlisted = sum(1 for m in rows if m['is_shortlisted'])
     completed = bool(answers.get('completed'))
     return jsonify({
         'user': {'name': user.get('username') or 'there'},
-        'profile': {
-            'completed': completed,
-            'countries': answers.get('question_1_preferred_countries') or '',
-            'level': answers.get('question_2_study_level') or '',
-            'stream': answers.get('question_3_preferred_stream') or '',
-            'budget_max': answers.get('question_5_budget_max'),
-            'start': answers.get('question_12_start_date') or '',
-        },
-        'stats': {
-            'matches': len(unique), 'strong': strong, 'favorites': favorites, 'shortlisted': shortlisted,
-            'average_score': round(sum(float(r.get('match_score') or 0) for r in unique) / len(unique)) if unique else 0,
-            'with_scholarships': sum(1 for r in unique if str(r.get('scholarships') or '').strip()),
-        },
-        'coverage': {'countries': covered, 'missing': [c for c in matcher._list(answers.get('question_1_preferred_countries')) if c.lower() not in {x.lower() for x in covered}]},
-        'live_countries': live_picks,
-        'top_matches': [card(r) for r in unique[:5]],
+        'profile': {'completed': completed, 'countries': answers.get('question_1_preferred_countries') or '', 'level': answers.get('question_2_study_level') or '',
+                    'stream': answers.get('question_3_preferred_stream') or '', 'budget_max': answers.get('question_5_budget_max'), 'start': answers.get('question_12_start_date') or ''},
+        'stats': {'matches': len(rows), 'strong': sum(1 for m in rows if m['match_score'] >= 80), 'favorites': saved, 'shortlisted': shortlisted,
+                  'average_score': round(sum(m['match_score'] for m in rows) / len(rows)) if rows else 0,
+                  'with_fees': sum(1 for m in rows if not m['partial'])},
+        'top_matches': [card(m) for m in rows[:5]],
         'countries': country_rows,
         'next_steps': [
             {'done': completed, 'label': 'Finish your profile questions', 'href': '/onboarding'},
-            {'done': favorites > 0, 'label': 'Save a few universities you like', 'href': '/perfect-matches'},
+            {'done': saved > 0, 'label': 'Save a few universities you like', 'href': '/perfect-matches'},
             {'done': shortlisted > 0, 'label': 'Shortlist the ones you would apply to', 'href': '/favorites'},
-            {'done': None, 'label': 'Compare fees across your shortlist', 'href': '/fee-comparison'},
-            {'done': None, 'label': 'Check scholarships you qualify for', 'href': '/scholarships'},
-            {'done': None, 'label': 'See what is around your campus', 'href': '/location-explorer'},
+            {'done': None, 'label': 'Compare costs side by side', 'href': '/fee-comparison'},
+            {'done': None, 'label': 'Look for scholarships', 'href': '/scholarships'},
+            {'done': None, 'label': 'Start your visa checklist', 'href': '/visa'},
         ],
     })
 
@@ -1170,173 +1090,91 @@ def favorites():
     user = get_user_by_id(session['user_id'])
     return render_template('favorites.html', user=user)
 
+_favorite_columns_ready = False
+
+
+def ensure_favorite_columns():
+    global _favorite_columns_ready
+    if _favorite_columns_ready:
+        return
+    conn = get_db_connection()
+    try:
+        cur = conn.cursor()
+        for column, ddl in (('city', 'VARCHAR(120)'), ('country', 'VARCHAR(120)'), ('website', 'VARCHAR(255)')):
+            try:
+                cur.execute(f"SELECT {column} FROM user_favorites LIMIT 1")
+                cur.fetchall()
+            except Exception:
+                cur.execute(f"ALTER TABLE user_favorites ADD COLUMN {column} {ddl}")
+                conn.commit()
+        _favorite_columns_ready = True
+    finally:
+        conn.close()
+
+
 @app.route('/api/favorites', methods=['GET'])
 @login_required
 def get_favorites():
-    """Get user's favorited universities from user_favorites table with the university store"""
+    """Saved universities, from any country. A saved university keeps its own name, place and website, so it never shows up blank."""
+    ensure_favorite_columns()
     user_id = session['user_id']
-    
     conn = get_db_connection()
-    if not conn:
-        return jsonify({'favorites': [], 'total': 0})
-    
     try:
-        cursor = conn.cursor()
-        
-        # Get favorited university IDs from user_favorites
-        cursor.execute('''
-            SELECT university_id_str, university_name 
-            FROM user_favorites 
-            WHERE user_id = ?
-            ORDER BY created_at DESC
-        ''', (user_id,))
-        
-        favorite_rows = cursor.fetchall()
-        
-        if not favorite_rows or len(favorite_rows) == 0:
-            cursor.close()
-            conn.close()
-            return jsonify({'favorites': [], 'total': 0})
-        
-        favorites = []
-        
-        # Get university details for each favorited university
-        for fav in favorite_rows:
-            uni_id_str = fav[0]
-            uni_name = fav[1]
-            
-            # Try to get from database first
-            cursor.execute('''
-                SELECT * FROM universities WHERE university_id = ?
-            ''', (uni_id_str,))
-            uni_row = cursor.fetchone()
-            
-            if uni_row:
-                uni = dict(uni_row)
-            else:
-                # Fallback to CSV
-                all_unis = uni_store.get_all_universities()
-                uni = None
-                for u in all_unis:
-                    if u.get('university_id') == uni_id_str:
-                        uni = u
-                        break
-                
-                if not uni:
-                    # Can't find university, use minimal info
-                    uni = {
-                        'university_id': uni_id_str,
-                        'university_name': uni_name,
-                        'country': 'N/A',
-                        'city': 'N/A'
-                    }
-            
-            favorites.append({
-                'id': uni.get('university_id') or uni_id_str,
-                'name': uni.get('university_name') or uni_name,
-                'country': uni.get('country') or 'N/A',
-                'city': uni.get('city') or 'N/A',
-                'tuition_fee': parse_cost_str(uni.get('tuition_fee_annual')),
-                'living_cost': parse_cost_str(uni.get('living_cost_annual')),
-                'total_cost': parse_cost_str(uni.get('total_estimated_cost')),
-                'scholarships': uni.get('scholarships'),
-                'website': uni.get('official_website'),
-                'course': uni.get('course'),
-                'image_url': uni.get('image_url'),
-                'is_favorite': True
+        cur = conn.cursor()
+        cur.execute("SELECT university_id_str, university_name, city, country, website FROM user_favorites WHERE user_id = ? ORDER BY created_at DESC", (user_id,))
+        saved = [dict(zip(('id', 'name', 'city', 'country', 'website'), r)) for r in cur.fetchall()]
+        out, stale = [], []
+        for f in saved:
+            row = None
+            if not re.fullmatch(r'I\d{3,12}', f['id']):
+                cur.execute("SELECT * FROM universities WHERE university_id = ? LIMIT 1", (f['id'],))
+                r = cur.fetchone()
+                row = dict(r) if r else None
+            name = (row or {}).get('university_name') or f['name']
+            if not name:
+                stale.append(f['id'])  # an old entry with nothing to show
+                continue
+            out.append({
+                'id': f['id'], 'name': name, 'country': (row or {}).get('country') or f['country'] or '', 'city': (row or {}).get('city') or f['city'] or '',
+                'tuition_fee': parse_cost_str((row or {}).get('tuition_fee_annual')), 'living_cost': parse_cost_str((row or {}).get('living_cost_annual')),
+                'total_cost': parse_cost_str((row or {}).get('total_estimated_cost')), 'scholarships': (row or {}).get('scholarships'),
+                'website': (row or {}).get('official_website') or f['website'] or '', 'image_url': (row or {}).get('image_url'), 'is_favorite': True,
             })
-        
-        cursor.close()
+        for sid in stale:
+            cur.execute("DELETE FROM user_favorites WHERE user_id = ? AND university_id_str = ?", (user_id, sid))
+        if stale:
+            conn.commit()
+        return jsonify({'favorites': out, 'total': len(out)})
+    finally:
         conn.close()
-        
-        return jsonify({
-            'favorites': favorites,
-            'total': len(favorites)
-        })
-        
-    except Exception as e:
-        import traceback
-        traceback.print_exc()
-        print(f"Error in get_favorites: {str(e)}")
-        if conn:
-            try:
-                conn.close()
-            except:
-                pass
-        return jsonify({'favorites': [], 'total': 0, 'error': str(e)})
+
 
 @app.route('/api/matches/<university_id>/favorite', methods=['POST'])
+@app.route('/api/favorites/<university_id>', methods=['POST'])
 @login_required
 def toggle_favorite(university_id):
-    """Toggle favorite status for a university"""
+    """Save or unsave any university, by its table id or its OpenAlex id."""
+    ensure_favorite_columns()
     user_id = session['user_id']
-    print(f"Toggle favorite called: user_id={user_id}, university_id={university_id}")
-    
+    uni = _find_university(str(university_id))
+    if not uni:
+        return jsonify({'error': 'We could not find that university'}), 404
     conn = get_db_connection()
-    if not conn:
-        return jsonify({'error': 'Database connection error'}), 500
-    
     try:
-        cursor = conn.cursor()
-        
-        # Get university name for storing
-        university_name = None
-        cursor.execute('SELECT university_name FROM universities WHERE university_id = ?', (str(university_id),))
-        uni = cursor.fetchone()
-        if uni:
-            university_name = uni[0]
+        cur = conn.cursor()
+        cur.execute("SELECT id FROM user_favorites WHERE user_id = ? AND university_id_str = ?", (user_id, str(university_id)))
+        if cur.fetchone():
+            cur.execute("DELETE FROM user_favorites WHERE user_id = ? AND university_id_str = ?", (user_id, str(university_id)))
+            saved = False
         else:
-            # Try from CSV if not in DB
-            all_unis = uni_store.get_all_universities()
-            for u in all_unis:
-                if u.get('university_id') == str(university_id):
-                    university_name = u.get('university_name')
-                    break
-        
-        # Check if already favorited in user_favorites table
-        cursor.execute('''
-            SELECT id FROM user_favorites 
-            WHERE user_id = ? AND university_id_str = ?
-        ''', (user_id, str(university_id)))
-        
-        result = cursor.fetchone()
-        
-        if result:
-            # Already favorited, remove it
-            cursor.execute('''
-                DELETE FROM user_favorites 
-                WHERE user_id = ? AND university_id_str = ?
-            ''', (user_id, str(university_id)))
-            new_status = False
-            print(f"Removed from favorites: user_id={user_id}, university_id={university_id}")
-        else:
-            # Not favorited, add it
-            cursor.execute('''
-                INSERT INTO user_favorites (user_id, university_id_str, university_name)
-                VALUES (?, ?, ?)
-            ''', (user_id, str(university_id), university_name))
-            new_status = True
-            print(f"Added to favorites: user_id={user_id}, university_id={university_id}")
-        
+            cur.execute("INSERT INTO user_favorites (user_id, university_id_str, university_name, city, country, website) VALUES (?, ?, ?, ?, ?, ?)",
+                        (user_id, str(university_id), uni['name'], uni.get('city') or '', uni.get('country') or '', uni.get('website') or ''))
+            saved = True
         conn.commit()
-        cursor.close()
+        return jsonify({'success': True, 'is_favorite': saved})
+    finally:
         conn.close()
-        
-        return jsonify({
-            'success': True,
-            'is_favorite': bool(new_status)
-        })
-    
-    except Exception as e:
-        import traceback
-        traceback.print_exc()
-        print(f"Error in toggle_favorite: {str(e)}")
-        if conn:
-            try:
-                conn.close()
-            except:
-                pass
-        return jsonify({'error': str(e)}), 500
+
 
 @app.route('/api/matches/<university_id>/shortlist', methods=['POST'])
 @login_required
@@ -1414,83 +1252,55 @@ def toggle_shortlist(university_id):
 
 # ============ Fee Comparison Tool ============
 
+def _compare_one(uid):
+    """One university's costs, from our records where we hold them, otherwise read live and estimated for its country."""
+    uni = _find_university(uid)
+    if not uni:
+        return {'id': uid, 'name': 'Unknown university', 'error': 'We could not find this university'}
+    rec = uni.get('record') or {}
+    out = {'id': uid, 'name': uni['name'], 'country': uni.get('country'), 'city': uni.get('city'), 'website': uni.get('website'),
+           'tuition_fee': None, 'living_cost': None, 'total_cost': None, 'tuition_source': '', 'living_source': '', 'scholarships': rec.get('scholarships')}
+    if rec:
+        out['tuition_fee'] = parse_cost_str(rec.get('tuition_fee_annual'))
+        out['living_cost'] = parse_cost_str(rec.get('living_cost_annual'))
+        out['total_cost'] = parse_cost_str(rec.get('total_estimated_cost'))
+        out['tuition_source'] = out['living_source'] = 'University record'
+    else:
+        try:
+            looked = fees.lookup(uni['name'], uni.get('country_code'), uni.get('website'), budget=7.0)
+        except Exception:
+            looked = {'items': []}
+        usd = [i for i in looked.get('items', []) if i.get('currency') == 'USD' and i.get('amount')]
+        if usd:
+            out['tuition_fee'] = usd[0]['amount']
+            out['tuition_source'] = usd[0].get('source') or 'University website'
+        elif looked.get('tuition_free'):
+            out['tuition_fee'] = 0
+            out['tuition_source'] = 'Their website says tuition is free'
+        est = _cost_estimate(uni.get('country_code') or '')
+        if est and est.get('living'):
+            out['living_cost'] = est['living']['amount']
+            out['living_source'] = est['living']['source']
+    if out['total_cost'] is None and (out['tuition_fee'] is not None or out['living_cost'] is not None):
+        out['total_cost'] = (out['tuition_fee'] or 0) + (out['living_cost'] or 0)
+    return out
+
+
 @app.route('/api/fee-comparison', methods=['POST'])
 @login_required
 def compare_fees():
-    """Compare fees between selected universities"""
-    user_id = session['user_id']
-    data = request.get_json()
-    university_ids = data.get('university_ids', [])
-    
-    if not university_ids or len(university_ids) < 2:
-        return jsonify({'error': 'Please select at least 2 universities to compare'}), 400
-    
-    universities = []
-    conn = get_db_connection()
-    
-    # Get university details
-    for uni_id in university_ids:
-        if conn:
-            try:
-                cursor = conn.cursor()
-                cursor.execute('SELECT * FROM universities WHERE university_id = ?', (str(uni_id),))
-                uni_row = cursor.fetchone()
-                if uni_row:
-                    universities.append(dict(uni_row))
-                cursor.close()
-            except:
-                pass
-        
-        # Fallback to CSV
-        if not universities or len(universities) < len(university_ids):
-            all_unis = uni_store.get_all_universities()
-            for u in all_unis:
-                if u.get('university_id') == str(uni_id):
-                    universities.append(u)
-                    break
-    
-    if conn:
-        conn.close()
-    
-    # Calculate comparison data
-    comparison = []
-    for uni in universities:
-        tuition = parse_cost_str(uni.get('tuition_fee_annual'))
-        living = parse_cost_str(uni.get('living_cost_annual'))
-        total = parse_cost_str(uni.get('total_estimated_cost'))
-        
-        comparison.append({
-            'id': uni.get('university_id'),
-            'name': uni.get('university_name'),
-            'country': uni.get('country'),
-            'city': uni.get('city'),
-            'tuition_fee': tuition,
-            'living_cost': living,
-            'total_cost': total or ((tuition or 0) + (living or 0)),
-            'scholarships': uni.get('scholarships'),
-            'program_level': uni.get('program_level'),
-            'course': uni.get('course')
-        })
-    
-    # Save comparison
-    conn = get_db_connection()
-    if conn:
-        try:
-            cursor = conn.cursor()
-            cursor.execute('''
-                INSERT INTO fee_comparisons (user_id, university_ids, comparison_data)
-                VALUES (?, ?, ?)
-            ''', (user_id, json.dumps(university_ids), json.dumps(comparison)))
-            conn.commit()
-            cursor.close()
-        except Exception as e:
-            print(f"Error saving comparison: {e}")
-        finally:
-            conn.close()
-    
+    """Compare costs between 2 to 4 universities from any country, by table id or OpenAlex id."""
+    ids = [str(x) for x in ((request.get_json(silent=True) or {}).get('university_ids') or [])][:4]
+    if len(ids) < 2:
+        return jsonify({'error': 'Pick at least 2 universities to compare'}), 400
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        comparison = list(pool.map(_compare_one, ids))
     return jsonify({'comparison': comparison, 'success': True})
 
-# ============ Visa Probability Calculator ============
+
+_places_cache = {}
+
 
 @app.route('/api/places')
 @login_required
@@ -1640,18 +1450,12 @@ def api_rates():
     return jsonify({'rates': live_data.rates()})
 
 
-@app.route('/api/cost-estimate')
-@login_required
-def api_cost_estimate():
-    """?country=CA (ISO code). Tuition and living costs, each with where it came from.
-
-    Where we hold university records for the country, the median of those records is used. Anywhere else, living costs are scaled from the
-    records we do hold using the World Bank price level (US = 100), so a country with higher prices gets a higher estimate."""
-    code = (request.args.get('country') or '').upper()
+def _cost_estimate(code):
+    """Tuition and living costs for a country, each with where it came from (None if the country is unknown)."""
     countries = {c['code']: c['name'] for c in live_data.countries()}
     name = countries.get(code)
     if not name:
-        return jsonify({'error': 'Unknown country'}), 400
+        return None
     conn = get_db_connection()
     try:
         cur = conn.cursor()
@@ -1683,7 +1487,117 @@ def api_cost_estimate():
         if base:
             out['living'] = {'amount': round(base * out['price_level'] / 100.0, -2), 'source': f"Estimated: living costs in our records, scaled by {name}'s World Bank price level ({out['price_level']:.0f} where the US is 100)"}
             out['note'] = 'The living-cost figure is an estimate from price levels, not a published student budget. Replace it with the university\'s own figure if it gives one.'
+    return out
+
+
+
+_geo_cache = {}
+
+
+@app.route('/api/cost-estimate')
+@login_required
+def api_cost_estimate():
+    """?country=CA (ISO code). Tuition and living costs, each with where it came from.
+
+    Where we hold university records for the country, the median of those records is used. Anywhere else, living costs are scaled from the
+    records we do hold using the World Bank price level (US = 100), so a country with higher prices gets a higher estimate."""
+    code = (request.args.get('country') or '').upper()
+    out = _cost_estimate(code)
+    if out is None:
+        return jsonify({'error': 'Unknown country'}), 400
     return jsonify(out)
+
+
+@app.route('/api/geocode')
+@login_required
+def api_geocode():
+    """Find a place by name when a university has no coordinates on record: ?q=University of X, City, Country"""
+    q = (request.args.get('q') or '').strip()[:200]
+    if len(q) < 3:
+        return jsonify({'error': 'Say what to look for'}), 400
+    if q in _geo_cache:
+        return jsonify(_geo_cache[q])
+    import urllib.parse, urllib.request
+    try:
+        req = urllib.request.Request('https://nominatim.openstreetmap.org/search?' + urllib.parse.urlencode({'q': q, 'format': 'json', 'limit': 1}), headers={'User-Agent': 'UniCounsel/1.0 (student planning tool)'})
+        rows = json.loads(urllib.request.urlopen(req, timeout=8).read())
+    except Exception as exc:
+        return jsonify({'error': f'The place search is busy ({exc})'}), 503
+    out = {'lat': float(rows[0]['lat']), 'lon': float(rows[0]['lon']), 'label': rows[0].get('display_name')} if rows else {'error': 'No place found'}
+    if rows:
+        _geo_cache[q] = out
+    return jsonify(out), (200 if rows else 404)
+
+
+
+# ==================== Visa and documents ====================
+def _ensure_visa_table(cur):
+    cur.execute("CREATE TABLE IF NOT EXISTS visa_checklist (user_id INT, country VARCHAR(4), item_key VARCHAR(16), label TEXT, done INT DEFAULT 0, updated_at VARCHAR(32), PRIMARY KEY (user_id, country, item_key))")
+
+
+@app.route('/visa')
+@login_required
+def visa_page():
+    user = get_user_by_id(session['user_id'])
+    answers = get_onboarding_answers(session['user_id']) or {}
+    aliases = {'usa': 'US', 'united states': 'US', 'us': 'US', 'america': 'US', 'uk': 'GB', 'united kingdom': 'GB', 'england': 'GB', 'uae': 'AE'}
+    codes = []
+    for wanted in matcher._list(answers.get('question_1_preferred_countries')):
+        code = aliases.get(wanted.lower()) or next((c['code'] for c in live_data.countries() if c['name'].lower() == wanted.lower()), None)
+        if code and code not in codes:
+            codes.append(code)
+    return render_template('visa.html', user=user, chosen=codes)
+
+
+@app.route('/api/visa/requirements')
+@login_required
+def api_visa_requirements():
+    """?country=GB. Core documents (general), plus the country's own list read live from its immigration pages."""
+    code = (request.args.get('country') or '').upper()
+    if not re.fullmatch(r'[A-Z]{2}', code):
+        return jsonify({'error': 'Choose a country'}), 400
+    core = json.loads((Path(__file__).parent / 'data' / 'core_documents.json').read_text(encoding='utf-8'))
+    live = _cached(f'visa|{code}', lambda: official.requirements(code), 12 * 3600) or {'found': False, 'groups': [], 'sources': [], 'note': 'The official pages could not be read just now.'}
+    live['read_at'] = datetime.utcnow().strftime('%Y-%m-%d %H:%M UTC')
+    return jsonify({'core': core, 'country': live, 'name': next((c['name'] for c in live_data.countries() if c['code'] == code), code)})
+
+
+@app.route('/api/visa/checklist', methods=['GET', 'POST'])
+@login_required
+def api_visa_checklist():
+    uid = session['user_id']
+    conn = get_db_connection()
+    try:
+        cur = conn.cursor()
+        _ensure_visa_table(cur)
+        if request.method == 'POST':
+            data = request.get_json(silent=True) or {}
+            code, label = (data.get('country') or '').upper(), (data.get('label') or '').strip()[:300]
+            if not re.fullmatch(r'[A-Z]{2}', code) or not label:
+                return jsonify({'error': 'Missing item'}), 400
+            key = hashlib.sha1(label.lower().encode()).hexdigest()[:12]
+            cur.execute("INSERT OR REPLACE INTO visa_checklist (user_id, country, item_key, label, done, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
+                        (uid, code, key, label, 1 if data.get('done') else 0, datetime.utcnow().strftime('%Y-%m-%d %H:%M:%S')))
+            conn.commit()
+            return jsonify({'ok': True, 'key': key})
+        code = (request.args.get('country') or '').upper()
+        cur.execute("SELECT item_key, done FROM visa_checklist WHERE user_id = ? AND country = ?", (uid, code))
+        return jsonify({'done': [r[0] for r in cur.fetchall() if r[1]]})
+    finally:
+        conn.close()
+
+
+@app.route('/api/country-fees')
+@login_required
+def api_country_fees():
+    """?country=DE. What the country's official pages say about study costs, read live, plus the leading universities to look up."""
+    code = (request.args.get('country') or '').upper()
+    if not re.fullmatch(r'[A-Z]{2}', code):
+        return jsonify({'error': 'Choose a country'}), 400
+    official_costs = _cached(f'costs|{code}', lambda: official.study_costs(code), 12 * 3600) or {'found': False, 'items': [], 'sources': [], 'note': ''}
+    top = live_data.universities(country=code, per_page=6, sort='research')
+    return jsonify({'official': official_costs, 'universities': [{'id': u['id'], 'name': u['name'], 'city': u.get('city') or ''} for u in top.get('results', [])],
+                    'price_level': live_data.price_level(code)})
 
 
 
