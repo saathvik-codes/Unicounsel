@@ -266,7 +266,7 @@ def api_university(uni_id):
 def inject_site_counts():
     counts = dict(site_counts())
     try:
-        counts['searchable'] = len(uni_store.get_all_universities())
+        counts['searchable'] = len({(u.get('university_name') or '').strip().lower() for u in uni_store.get_all_universities() if u.get('university_name')})
     except Exception:
         counts['searchable'] = 0
     return {'site_counts': counts}
