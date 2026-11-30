@@ -123,5 +123,16 @@ canvas { display: none; }
 .stage-nav a:hover { color: var(--ink, #0f172a); text-decoration: underline; }
 .stage-nav span { display: flex; gap: 1.25rem; }
 
-/* Artwork was drawn with off-white lines for a dark page. Until light artwork replaces it, flip it so it reads on a light page. */
-img[src*="illustrations/uc-"] { filter: invert(1) hue-rotate(180deg); }
+/* Artwork drawn with pale lines for a dark page is flipped here. New light artwork needs no flip: it is left out of this list. */
+img[src$="illustrations/uc-404.webp"],
+img[src$="illustrations/uc-auth-signup.webp"],
+img[src$="illustrations/uc-carousel-money.webp"],
+img[src$="illustrations/uc-empty-documents.webp"],
+img[src$="illustrations/uc-empty-favorites.webp"],
+img[src$="illustrations/uc-empty-housing.webp"],
+img[src$="illustrations/uc-empty-matches.webp"],
+img[src$="illustrations/uc-hero.webp"],
+img[src$="illustrations/uc-how-compare.webp"],
+img[src$="illustrations/uc-tool-fees.webp"],
+img[src$="illustrations/uc-tool-location.webp"],
+img[src$="illustrations/uc-tool-resume.webp"] { filter: invert(1) hue-rotate(180deg); }

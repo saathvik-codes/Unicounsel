@@ -21,7 +21,7 @@
 
     <section aria-labelledby="uni-h">
         <div class="flex flex-wrap items-end justify-between gap-2"><h2 id="uni-h" class="text-xl font-bold">Universities</h2><p id="uni-count" class="text-sm text-muted" role="status"></p></div>
-        <div id="uni-list" class="mt-3 space-y-3"><div class="sf-card p-10 text-center text-muted"><i class="fas fa-earth-americas mb-2 text-3xl"></i><p>Choose a country, or search for a university by name.</p></div></div>
+        <div id="uni-list" class="mt-3 space-y-3"><div class="sf-card p-10 text-center text-muted"><img src="/static/illustrations/uc-empty-scholarships.webp" alt="" width="240" class="mx-auto mb-3 h-auto" style="width:240px;max-width:70%" loading="lazy"><p>Choose a country, or search for a university by name.</p></div></div>
         <p class="mt-3 text-center"><button type="button" class="btn-secondary" id="more" hidden>Show more</button></p>
     </section>
     <p class="text-xs text-muted">University lists come from OpenAlex, ranked by research output. Always confirm eligibility and dates with the university or programme.</p>
@@ -71,7 +71,7 @@
         try {
             const d = await (await fetch('/api/scholarships/universities?' + new URLSearchParams({ country: code, q, page }))).json();
             $('uni-count').textContent = `${d.total.toLocaleString()} universit${d.total === 1 ? 'y' : 'ies'}`;
-            if (!d.universities.length && page === 1) $('uni-list').innerHTML = '<div class="sf-card p-10 text-center text-muted">No university matches that.</div>';
+            if (!d.universities.length && page === 1) $('uni-list').innerHTML = '<div class="sf-card p-10 text-center text-muted"><img src="/static/illustrations/uc-explorer-empty.webp" alt="" width="200" class="mx-auto mb-3 h-auto" style="width:200px;max-width:70%" loading="lazy"><p>No university matches that.</p></div>';
             $('uni-list').insertAdjacentHTML('beforeend', d.universities.map((u) => `<div class="sf-card sf-uni"><div class="flex flex-wrap items-center justify-between gap-2"><div><b>${esc(u.name)}</b><span class="block text-sm text-muted">${esc(u.city)}${u.city ? ', ' : ''}${esc(u.country)}</span></div>
                 <div class="flex flex-wrap gap-2"><a class="btn-secondary text-sm" href="/university/${esc(u.id)}">University page</a><button type="button" class="btn-primary text-sm" data-check="${esc(u.id)}">Find scholarships</button></div></div><div class="sf-live" data-out="${esc(u.id)}" hidden></div></div>`).join(''));
             $('more').hidden = page * 20 >= d.total;

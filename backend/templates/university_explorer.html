@@ -54,7 +54,7 @@
     }
 
     function show(d) {
-        $('uni-list').innerHTML = d.results.length ? d.results.map(card).join('') : '<p class="text-text-muted">No universities match this search.</p>';
+        $('uni-list').innerHTML = d.results.length ? d.results.map(card).join('') : '<div class="py-10 text-center text-text-muted"><img src="/static/illustrations/uc-explorer-empty.webp" alt="" width="220" class="mx-auto mb-3 h-auto" style="width:220px;max-width:70%" loading="lazy"></div><p class="text-text-muted">No universities match this search.</p>';
         const pages = Math.min(500, Math.max(1, Math.ceil(d.total / PER)));
         $('uni-count').textContent = d.total.toLocaleString() + ' universities';
         $('uni-page').textContent = 'Page ' + d.page + ' of ' + pages;

@@ -36,6 +36,7 @@
                 <div class="cc-row cc-total"><dt>Whole degree</dt><dd id="o-total">-</dd></div>
             </dl>
             <div id="bars" class="mt-5 grid gap-2"></div>
+            <div id="cc-empty" class="mt-4 text-center text-sm text-muted"><img src="/static/illustrations/uc-cost-empty.webp" alt="" width="200" class="mx-auto mb-3 h-auto" style="width:200px;max-width:70%" loading="lazy"><p>Choose a country and the figures fill in.</p></div>
             <p id="method" class="mt-4 text-xs text-muted"></p>
         </section>
     </div>
@@ -120,6 +121,7 @@
         const years = Math.max(1, num('years')), t = num('tuition'), l = num('living'), v = num('visa'), f = num('funding'), fl = num('flights');
         const perYear = Math.max(0, t + l + v - f), total = perYear * years + fl;
         const has = t || l || v || fl;
+        $('cc-empty').hidden = !!has;
         $('o-year').textContent = has ? fmtCur(perYear) : '-'; $('o-month').textContent = has ? fmtCur(perYear / 12) : '-'; $('o-total').textContent = has ? fmtCur(total) : '-';
         const parts = [['Tuition', t * years], ['Living', l * years], ['Visa and cover', v * years], ['Flights', fl]].filter((p) => p[1] > 0);
         const top = Math.max(1, ...parts.map((p) => p[1]));
