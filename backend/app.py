@@ -1020,6 +1020,14 @@ def dashboard_overview():
         if found and found.get('results'):
             live_picks.append({'country': wanted, 'code': code, 'total': found.get('total', 0), 'price_level': found['results'][0].get('price_level'),
                                'universities': [{'id': u.get('id'), 'name': u.get('name'), 'city': u.get('city') or '', 'website': u.get('website') or '', 'papers': u.get('papers') or 0} for u in found['results']]})
+    # One row per country the person cares about: how many universities exist there (live) and how many we hold fees for
+    chosen = matcher._list(answers.get('question_1_preferred_countries')) or list(by_country)
+    country_rows = []
+    for name in chosen[:6]:
+        code = aliases.get(name.lower()) or next((c['code'] for c in live_countries if c['name'].lower() == name.lower()), None)
+        listed = (live_data.universities(country=code, per_page=1) or {}).get('total') if code else None
+        costed = next((v for k, v in by_country.items() if k.lower() == name.lower()), 0)
+        country_rows.append({'country': name, 'listed': listed or 0, 'with_fees': costed})
     user = get_user_by_id(user_id) or {}
     favorites, shortlisted = len(favorite_ids), sum(1 for r in unique if r.get('is_shortlisted'))
     strong = sum(1 for r in unique if float(r.get('match_score') or 0) >= 80)
@@ -1042,7 +1050,7 @@ def dashboard_overview():
         'coverage': {'countries': covered, 'missing': [c for c in matcher._list(answers.get('question_1_preferred_countries')) if c.lower() not in {x.lower() for x in covered}]},
         'live_countries': live_picks,
         'top_matches': [card(r) for r in unique[:5]],
-        'by_country': sorted(({'country': k, 'count': v} for k, v in by_country.items()), key=lambda x: -x['count'])[:6],
+        'countries': country_rows,
         'next_steps': [
             {'done': completed, 'label': 'Finish your profile questions', 'href': '/onboarding'},
             {'done': favorites > 0, 'label': 'Save a few universities you like', 'href': '/perfect-matches'},

@@ -132,8 +132,9 @@
                         <ul id="dash-steps" class="space-y-1"></ul>
                     </section>
                     <section aria-labelledby="country-h">
-                        <h2 id="country-h" class="mb-3 text-xl font-bold">Matches by country</h2>
+                        <h2 id="country-h" class="mb-3 text-xl font-bold">Your countries</h2>
                         <ul id="dash-countries" class="space-y-3"></ul>
+                        <p class="mt-3 text-xs text-muted">University counts come live from OpenAlex. Fees and scholarships are only on file for some countries.</p>
                     </section>
                     <section aria-labelledby="profile-h">
                         <h2 id="profile-h" class="mb-3 text-xl font-bold">Your profile</h2>
@@ -233,9 +234,8 @@
             document.getElementById('dash-steps').innerHTML = d.next_steps.map((s) =>
                 `<li><a class="step" href="${esc(s.href)}"><i class="${s.done === true ? 'fas fa-circle-check text-emerald-600' : s.done === false ? 'far fa-circle text-slate-400' : 'fas fa-arrow-right text-primary'}"></i><span class="${s.done === true ? 'text-muted line-through' : ''}">${esc(s.label)}</span></a></li>`).join('');
 
-            const top = Math.max(1, ...d.by_country.map((c) => c.count));
-            document.getElementById('dash-countries').innerHTML = d.by_country.length ? d.by_country.map((c) =>
-                `<li><div class="mb-1 flex justify-between text-sm"><span>${esc(c.country)}</span><b>${c.count.toLocaleString()}</b></div><div class="h-2 overflow-hidden rounded-full bg-slate-200"><div class="h-full rounded-full bg-primary" style="width:${(c.count / top) * 100}%"></div></div></li>`).join('') : '<li class="text-sm text-muted">Nothing to chart yet.</li>';
+            document.getElementById('dash-countries').innerHTML = d.countries.length ? d.countries.map((c) =>
+                `<li class="flex items-start justify-between gap-3 text-sm"><div><b class="block">${esc(c.country)}</b><span class="text-muted">${c.listed ? c.listed.toLocaleString() + ' universities listed' : 'Not found in the world list'}</span></div><span class="rounded-full px-2.5 py-0.5 text-xs font-semibold ${c.with_fees ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-700'}">${c.with_fees ? c.with_fees + ' with fees' : 'Fees not on file'}</span></li>`).join('') : '<li class="text-sm text-muted">Choose countries in your profile questions and they will show here.</li>';
 
             const p = d.profile, rows = [['Studying', [p.level, p.stream].filter(Boolean).join(' in ')], ['Countries', p.countries], ['Yearly budget', p.budget_max ? '$' + Number(p.budget_max).toLocaleString() : ''], ['Start', p.start]].filter((r) => r[1]);
             document.getElementById('dash-profile').innerHTML = rows.length ? rows.map(([k, v]) => `<div class="flex justify-between gap-4"><dt class="text-muted">${k}</dt><dd class="text-right font-medium">${esc(v)}</dd></div>`).join('') : '<p class="text-muted">Your answers will show up here.</p>';
