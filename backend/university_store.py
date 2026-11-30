@@ -146,3 +146,7 @@ class UniversityStore:
         
         return filtered
     
+
+
+# Shared instance
+uni_store = UniversityStore()
