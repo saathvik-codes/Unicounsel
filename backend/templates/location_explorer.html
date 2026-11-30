@@ -16,6 +16,10 @@
             {% for p in picks %}<button type="button" class="pp-chip" data-lat="{{ p.lat }}" data-lon="{{ p.lon }}" data-name="{{ p.name }}">{{ p.name }}</button>{% endfor %}
         </div>
         {% endif %}
+        <label for="c-sel" class="mb-1 block text-sm font-semibold">Or browse a country</label>
+        <select id="c-sel" class="mb-1 w-full max-w-xl"><option value="">Choose a country</option></select>
+        <div id="c-list" class="mb-4 mt-2 grid gap-2 sm:grid-cols-2" hidden></div>
+        <p class="mb-4"><button type="button" class="btn-secondary text-sm" id="c-more" hidden>Show more universities</button></p>
         <label for="uni-q" class="mb-1 block text-sm font-semibold">Or search any university in the world</label>
         <div class="relative max-w-xl">
             <input id="uni-q" type="search" autocomplete="off" placeholder="e.g. University of Toronto" class="w-full">
@@ -46,13 +50,46 @@
         timer = setTimeout(async () => {
             try {
                 const d = await (await fetch('/api/universities?per_page=8&q=' + encodeURIComponent(term))).json();
-                list.innerHTML = d.results.length ? d.results.filter((u) => u.lat != null).map((u) => `<li role="option" class="cursor-pointer px-4 py-2.5 hover:bg-slate-100" data-lat="${u.lat}" data-lon="${u.lon}" data-name="${esc(u.name)}" data-id="${esc(u.id)}"><b class="block text-sm">${esc(u.name)}</b><span class="text-xs text-muted">${esc(u.city || '')}${u.city ? ', ' : ''}${esc(u.country || '')}</span></li>`).join('') : '<li class="px-4 py-3 text-sm text-muted">No university matches that.</li>';
+                list.innerHTML = d.results.length ? d.results.map((u) => `<li role="option" class="cursor-pointer px-4 py-2.5 hover:bg-slate-100" data-lat="${u.lat ?? ''}" data-lon="${u.lon ?? ''}" data-city="${esc(u.city || '')}" data-country="${esc(u.country || '')}" data-name="${esc(u.name)}" data-id="${esc(u.id)}"><b class="block text-sm">${esc(u.name)}</b><span class="text-xs text-muted">${esc(u.city || '')}${u.city ? ', ' : ''}${esc(u.country || '')}</span></li>`).join('') : '<li class="px-4 py-3 text-sm text-muted">No university matches that.</li>';
                 list.classList.remove('hidden');
             } catch (err) { list.innerHTML = '<li class="px-4 py-3 text-sm text-muted">Search is unavailable right now.</li>'; list.classList.remove('hidden'); }
         }, 300);
     });
-    list.addEventListener('click', (e) => { const li = e.target.closest('[data-lat]'); if (!li) return; list.classList.add('hidden'); q.value = li.dataset.name; choose(parseFloat(li.dataset.lat), parseFloat(li.dataset.lon), li.dataset.name, li.dataset.id); });
+    list.addEventListener('click', async (e) => {
+        const li = e.target.closest('[data-name]'); if (!li) return; list.classList.add('hidden'); q.value = li.dataset.name;
+        let lat = parseFloat(li.dataset.lat), lon = parseFloat(li.dataset.lon);
+        if (!Number.isFinite(lat) || !Number.isFinite(lon)) {
+            chosen.hidden = false; chosen.textContent = 'Finding ' + li.dataset.name + ' on the map...';
+            try { const g = await (await fetch('/api/geocode?q=' + encodeURIComponent([li.dataset.name, li.dataset.city, li.dataset.country].filter(Boolean).join(', ')))).json(); if (g.error) throw new Error(g.error); lat = g.lat; lon = g.lon; }
+            catch (err) { chosen.textContent = 'We could not place ' + li.dataset.name + ' on the map.'; return; }
+        }
+        choose(lat, lon, li.dataset.name, li.dataset.id);
+    });
     document.addEventListener('click', (e) => { if (!e.target.closest('#uni-q, #uni-results')) list.classList.add('hidden'); });
+    // browse every university in a country; a university with no coordinates on record is placed by name
+    let cpage = 1;
+    fetch('/api/countries').then((r) => r.json()).then((d) => { document.getElementById('c-sel').innerHTML += (d.countries || []).map((c) => `<option value="${c.code}">${esc(c.name)} (${c.universities})</option>`).join(''); });
+    async function browse(reset) {
+        const code = document.getElementById('c-sel').value, box = document.getElementById('c-list');
+        if (reset) { cpage = 1; box.innerHTML = ''; }
+        if (!code) { box.hidden = true; document.getElementById('c-more').hidden = true; return; }
+        box.hidden = false;
+        const d = await (await fetch('/api/scholarships/universities?' + new URLSearchParams({ country: code, page: cpage }))).json();
+        box.insertAdjacentHTML('beforeend', d.universities.map((u) => `<button type="button" class="pp-chip" style="justify-content:flex-start;text-align:left" data-uid="${esc(u.id)}" data-name="${esc(u.name)}" data-city="${esc(u.city)}" data-country="${esc(u.country)}" data-lat="${u.lat ?? ''}" data-lon="${u.lon ?? ''}">${esc(u.name)}</button>`).join(''));
+        document.getElementById('c-more').hidden = cpage * 20 >= d.total;
+    }
+    document.getElementById('c-sel').addEventListener('change', () => browse(true));
+    document.getElementById('c-more').addEventListener('click', () => { cpage += 1; browse(false); });
+    document.getElementById('c-list').addEventListener('click', async (e) => {
+        const b = e.target.closest('[data-uid]'); if (!b) return;
+        let lat = parseFloat(b.dataset.lat), lon = parseFloat(b.dataset.lon);
+        if (!Number.isFinite(lat) || !Number.isFinite(lon)) {
+            chosen.hidden = false; chosen.textContent = 'Finding ' + b.dataset.name + ' on the map...';
+            try { const g = await (await fetch('/api/geocode?q=' + encodeURIComponent([b.dataset.name, b.dataset.city, b.dataset.country].filter(Boolean).join(', ')))).json(); if (g.error) throw new Error(g.error); lat = g.lat; lon = g.lon; }
+            catch (err) { chosen.textContent = 'We could not place ' + b.dataset.name + ' on the map.'; return; }
+        }
+        choose(lat, lon, b.dataset.name, b.dataset.uid);
+    });
     const sp = new URLSearchParams(location.search);
     if (sp.get('lat') && sp.get('lon')) choose(parseFloat(sp.get('lat')), parseFloat(sp.get('lon')), sp.get('name') || 'Campus');
 })();

@@ -588,7 +588,7 @@ def api_scholarship_universities():
     q = (request.args.get('q') or '').strip() or None
     data = live_data.universities(country=code, q=q, page=request.args.get('page', 1), per_page=20, sort='research')
     return jsonify({'total': data.get('total', 0), 'page': data.get('page', 1), 'universities': [
-        {'id': u['id'], 'name': u['name'], 'city': u.get('city') or '', 'country': u.get('country') or '', 'website': u.get('website') or '', 'papers': u.get('papers') or 0} for u in data.get('results', [])]})
+        {'id': u['id'], 'name': u['name'], 'city': u.get('city') or '', 'country': u.get('country') or '', 'website': u.get('website') or '', 'papers': u.get('papers') or 0, 'lat': u.get('lat'), 'lon': u.get('lon')} for u in data.get('results', [])]})
 
 
 @app.route('/api/scholarships/national')
@@ -1427,7 +1427,14 @@ def api_university_profile(uid):
                  'entry': {'Minimum grades': r.get('cgpa'), 'English': r.get('ielts'), 'SAT / GRE / GMAT': r.get('sat_gre_gmat'), 'Admission requirements': r.get('admission_req'),
                            'Intake deadline': r.get('deadline_sem1'), 'Academic calendar': r.get('academic_calendar'), 'Documents': r.get('documents_required')},
                  'about': {'Campus': r.get('campus_type'), 'Teaching language': r.get('medium'), 'Established': r.get('established')}}
-    return jsonify({'university': uni, 'wikipedia': wiki, 'facts': facts, 'perks': perks, 'costs': costs})
+    conn = get_db_connection()
+    try:
+        cur = conn.cursor()
+        cur.execute("SELECT 1 FROM user_favorites WHERE user_id = ? AND university_id_str = ?", (session['user_id'], uid))
+        is_saved = cur.fetchone() is not None
+    finally:
+        conn.close()
+    return jsonify({'university': uni, 'wikipedia': wiki, 'facts': facts, 'perks': perks, 'costs': costs, 'saved': is_saved})
 
 
 @app.route('/api/university/<uid>/gallery')

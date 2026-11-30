@@ -9,7 +9,10 @@
             <h1 class="text-3xl font-bold md:text-4xl">{{ uni.name }}</h1>
             <p class="mt-1 text-muted"><i class="fas fa-location-dot mr-1.5"></i>{{ uni.city }}{% if uni.city and uni.country %}, {% endif %}{{ uni.country }}</p>
         </div>
-        {% if uni.website %}<a class="btn-primary text-sm" href="{{ uni.website }}" target="_blank" rel="noopener">Visit website <i class="fas fa-arrow-up-right-from-square ml-2"></i></a>{% endif %}
+        <div class="flex flex-wrap gap-2">
+            <button type="button" id="save-btn" class="btn-secondary text-sm" aria-pressed="false"><i class="far fa-heart mr-2"></i><span>Save</span></button>
+            {% if uni.website %}<a class="btn-primary text-sm" href="{{ uni.website }}" target="_blank" rel="noopener">Website <i class="fas fa-arrow-up-right-from-square ml-2"></i></a>{% endif %}
+        </div>
     </header>
 
     <nav class="uni-tabs" aria-label="University sections">
@@ -107,6 +110,12 @@
             : `<div class="box"><h2 class="mb-2 text-xl font-bold">Perks and services</h2><p class="text-sm text-muted">This university has not published its student services in the data we use. ${p.university.website ? `<a href="${esc(p.university.website)}" target="_blank" rel="noopener" class="font-semibold">Look on their website</a>.` : ''}</p>
             ${p.wikipedia && p.wikipedia.url ? `<p class="mt-2 text-sm">You can also read about its campus and student life on <a href="${esc(p.wikipedia.url)}" target="_blank" rel="noopener" class="font-semibold">Wikipedia</a>.</p>` : ''}</div>`;
     }
+
+    function paintSaved(on) { const b = document.getElementById('save-btn'); b.setAttribute('aria-pressed', on); b.querySelector('i').className = (on ? 'fas text-red-500' : 'far') + ' fa-heart mr-2'; b.querySelector('span').textContent = on ? 'Saved' : 'Save'; }
+    document.getElementById('save-btn').addEventListener('click', async () => {
+        try { const r = await (await fetch('/api/favorites/' + encodeURIComponent(uid), { method: 'POST' })).json(); if (r.error) throw new Error(r.error); paintSaved(r.is_favorite); } catch (e) { alert('Could not save this university right now.'); }
+    });
+    fetch(`/api/university/${uid}/profile`).then((r) => r.json()).then((p) => paintSaved(!!p.saved)).catch(() => {});
 
     (async function () {
         if (tab === 'gallery') return gallery();

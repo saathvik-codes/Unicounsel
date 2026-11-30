@@ -39,22 +39,20 @@ async function loadFavorites() {
                 <div class="card glow-border mb-4">
                     <div class="flex items-center justify-between">
                         <div class="flex-1">
-                            <h3 class="text-xl font-semibold mb-2">${match.name}</h3>
+                            <h3 class="text-xl font-semibold mb-2"><a href="/university/${match.id}" class="text-ink hover:underline">${match.name}</a></h3>
                             <p class="text-sm text-muted mb-3">
                                 <i class="fas fa-map-marker-alt mr-2"></i>
-                                ${match.city}, ${match.country}
+                                ${[match.city, match.country].filter(Boolean).join(', ') || 'Location not listed'}
                             </p>
                             ${match.course ? `<p class="text-sm text-muted mb-3">${match.course}</p>` : ''}
-                            <p class="text-primary font-semibold">
-                                $${match.total_cost ? match.total_cost.toLocaleString() : 'N/A'} /year
-                            </p>
+                            ${match.total_cost ? `<p class="text-primary font-semibold">$${match.total_cost.toLocaleString()} /year</p>` : '<p class="text-sm text-muted">Costs: see the university page</p>'}
                             ${match.scholarships ? '<p class="text-sm text-yellow-500 mt-2"><i class="fas fa-award mr-1"></i>Scholarships Available</p>' : ''}
                         </div>
                         <div class="flex flex-col gap-3">
                             <button onclick="removeFavorite('${match.id}')" class="p-3 rounded-lg bg-red-500/10 text-red-500 hover:bg-red-500/20 transition-colors">
                                 <i class="fas fa-heart-broken"></i>
                             </button>
-                            ${match.website ? `<a href="${match.website}" target="_blank" class="btn-primary text-sm text-center">Visit</a>` : ''}
+                            <a href="/university/${match.id}" class="btn-primary text-sm text-center">Details</a>
                         </div>
                     </div>
                 </div>

@@ -39,6 +39,13 @@
             <p id="method" class="mt-4 text-xs text-muted"></p>
         </section>
     </div>
+    <section class="cc-box" id="fees-panel" aria-labelledby="fp-h" hidden>
+        <h2 id="fp-h" class="mb-1 text-lg font-bold">What fees look like in <span id="fp-country"></span></h2>
+        <p class="mb-3 text-sm text-muted">From the country's official study pages, and from the leading universities' own fee pages. Each figure links to where it was read.</p>
+        <div id="fp-official"></div>
+        <h3 class="mb-2 mt-4 text-base font-bold">Leading universities</h3>
+        <ul id="fp-unis" class="grid gap-2"></ul>
+    </section>
 </div>
 <style>
     .cc-box { border: 1px solid var(--uc-line); border-radius: 12px; background: #fff; padding: 1.4rem; }
@@ -68,10 +75,36 @@
         } catch (e) { /* USD only */ }
     }
 
+
+    async function countryFees(code, name) {
+        const box = $('fees-panel'); box.hidden = false; $('fp-country').textContent = name;
+        $('fp-official').innerHTML = '<p class="text-sm text-muted"><i class="fas fa-spinner fa-spin mr-1"></i>Reading the official pages...</p>'; $('fp-unis').innerHTML = '';
+        try {
+            const d = await (await fetch('/api/country-fees?country=' + code)).json();
+            const o = d.official;
+            $('fp-official').innerHTML = o.found ? o.items.map((i) => `<div class="mb-3 text-sm"><p>${i.tuition_free ? '<b>Tuition-free:</b> ' : ''}${esc(i.text)}</p><a class="text-xs font-semibold" href="${esc(i.source)}" target="_blank" rel="noopener">${esc(new URL(i.source).hostname)}</a></div>`).join('')
+                : `<p class="text-sm text-muted">${esc(o.note || 'No official fee statement could be read for this country.')}</p>${o.sources && o.sources[0] ? `<a class="text-sm font-semibold" href="${esc(o.sources[0])}" target="_blank" rel="noopener">Open the official page</a>` : ''}`;
+            $('fp-unis').innerHTML = d.universities.map((u) => `<li class="rounded-lg border border-border p-3 text-sm" data-id="${esc(u.id)}"><div class="flex flex-wrap items-center justify-between gap-2"><span><b>${esc(u.name)}</b> <span class="text-muted">${esc(u.city)}</span></span><button type="button" class="btn-secondary text-xs" data-fee="${esc(u.id)}">Read fees</button></div><div class="out mt-1" hidden></div></li>`).join('');
+        } catch (e) { $('fp-official').innerHTML = '<p class="text-sm text-muted">Could not load fee information. Try again in a moment.</p>'; }
+    }
+    $('fp-unis').addEventListener('click', async (e) => {
+        const b = e.target.closest('[data-fee]'); if (!b) return;
+        const out = b.closest('li').querySelector('.out'); out.hidden = false; out.textContent = 'Reading their pages...'; b.disabled = true;
+        try {
+            const res = await fetch('/api/fees/lookup?uni_id=' + encodeURIComponent(b.dataset.fee)); if (!(res.headers.get('content-type') || '').includes('json')) throw new Error('slow');
+            const r = await res.json();
+            out.innerHTML = r.found && r.items.length ? r.items.map((i) => `${new Intl.NumberFormat(undefined, { style: 'currency', currency: i.currency, maximumFractionDigits: 0 }).format(i.amount)} ${esc(i.period || '')} <a class="font-semibold" href="${esc(i.source_url)}" target="_blank" rel="noopener">${esc(i.source)}</a>`).join('<br>')
+                : r.tuition_free ? 'Their website says tuition is free.' : `<span class="text-muted">${esc(r.note || 'Not published online.')}</span>${r.website ? ` <a class="font-semibold" href="${esc(r.website)}" target="_blank" rel="noopener">Their website</a>` : ''}`;
+        } catch (err) { out.textContent = 'That took too long. Try once more.'; }
+        b.disabled = false;
+    });
+    const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
     async function pick() {
         const code = $('country').value; est = null;
         $('tuition-src').textContent = $('living-src').textContent = '';
-        if (!code) return calc();
+        if (!code) { $('fees-panel').hidden = true; return calc(); }
+        countryFees(code, $('country').selectedOptions[0].textContent);
         try {
             est = await (await fetch('/api/cost-estimate?country=' + code)).json();
             if (est.tuition) { $('tuition').value = Math.round(est.tuition.amount); $('tuition-src').textContent = est.tuition.source; }
