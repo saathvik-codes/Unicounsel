@@ -72,9 +72,28 @@ html body .text-gray-300, html body .text-gray-200 { color: var(--uc-muted); }
 .bg-card, .bg-secondary { background-color: var(--uc-surface); }
 .text-foreground { color: var(--uc-ink); } .text-muted-foreground { color: var(--uc-muted); }
 
-/* Dashboard sidebar: one-line items, even icon column, slim scrollbar */
-#sidebar { scrollbar-width: thin; scrollbar-color: #cbd5e1 transparent; }
-#sidebar > .p-6 { padding: 1.25rem 1rem; }
-#sidebar nav a { padding: .6rem .75rem; gap: .25rem; font-size: .93rem; white-space: nowrap; }
-#sidebar nav a i { width: 1.4rem; text-align: center; margin-right: .6rem; flex: none; }
-#sidebar nav a[aria-current="page"], #sidebar nav a.active { background: rgba(14,116,144,.12); color: #0e7490; font-weight: 600; }
+/* One voice across the signed-in app: Literata for headings and numbers, Manrope for everything else */
+:root { --uc-display: "Literata", Georgia, "Times New Roman", serif; }
+h1, h2, h3 { font-family: var(--uc-display); font-weight: 600; letter-spacing: -0.012em; }
+h1 { font-size: clamp(1.75rem, 2vw + 1.1rem, 2.4rem); line-height: 1.15; }
+h3 { font-weight: 600; }
+.dash-stat dd, .stat-number { font-family: var(--uc-display); font-weight: 600; }
+
+/* Sidebar: a quiet rail with one clear current page */
+#sidebar { background: #fbfcfe; border-right: 1px solid var(--uc-line); scrollbar-width: thin; scrollbar-color: #cbd5e1 transparent; }
+#sidebar > .p-6 { padding: 1.4rem 1rem; }
+.uc-brand { display: flex; align-items: center; gap: .6rem; margin: 0 .5rem 1.6rem; font-family: var(--uc-display); font-size: 1.35rem; font-weight: 600; color: var(--uc-ink); text-decoration: none; }
+.uc-brand:hover { color: var(--uc-ink); }
+.uc-brand img { border-radius: 8px; }
+#sidebar nav a { position: relative; display: flex; align-items: center; padding: .55rem .75rem; border-radius: 10px; font-size: .92rem; font-weight: 600; color: #475569; white-space: nowrap; background: transparent; }
+#sidebar nav a:hover { background: #eef2f7; color: var(--uc-ink); }
+#sidebar nav a i { width: 1.4rem; margin-right: .6rem; flex: none; text-align: center; font-size: .95rem; color: #94a3b8; }
+#sidebar nav a[aria-current="page"] { background: rgba(14,116,144,.1); color: var(--uc-accent-dark); }
+#sidebar nav a[aria-current="page"] i { color: var(--uc-accent); }
+#sidebar nav a[aria-current="page"]::before { content: ""; position: absolute; left: -1rem; top: .45rem; bottom: .45rem; width: 3px; border-radius: 0 3px 3px 0; background: var(--uc-accent); }
+#sidebar nav .text-xs { font-size: .72rem; letter-spacing: .08em; font-weight: 700; color: #94a3b8; }
+#sidebar nav > div { border-color: var(--uc-line); }
+
+/* Flatter surfaces */
+.card { box-shadow: none; border-radius: 12px; }
+.btn-primary, button.btn-primary { border-radius: 999px; }

@@ -16,6 +16,7 @@ from functools import wraps
 from pathlib import Path
 from authlib.integrations.flask_client import OAuth
 from db_config import get_db_connection, create_database, create_tables
+import matcher
 from university_store import uni_store
 import live_data
 
@@ -684,6 +685,7 @@ def save_onboarding_responses():
     if not conn:
         return jsonify({'error': 'Database connection error'}), 500
     
+    ensure_onboarding_columns()
     cursor = conn.cursor()
     
     try:
@@ -700,12 +702,15 @@ def save_onboarding_responses():
             'question_5_budget_min': float(data.get('q5_min', 0)) if data.get('q5_min') else None,
             'question_5_budget_max': float(data.get('q5_max', 0)) if data.get('q5_max') else None,
             'question_6_important_factors': data.get('q6'),
-            'question_7_admission_readiness': data.get('q7'),
+            'question_7_admission_readiness': data.get('marks') or data.get('q7'),
             'question_8_language_proficiency': data.get('q8'),
             'question_9_campus_life': data.get('q9'),
             'question_10_special_interests': data.get('q10'),
-            'question_11_scholarship_need': 1 if data.get('q11') == 'Essential' else 0,
+            'question_11_scholarship_need': 1 if (data.get('scholarship') == 'Yes' or data.get('q11') == 'Essential') else 0,
+            'question_11_scholarship_interest': data.get('scholarship') or '',
+            'nationality': data.get('nationality') or '',
             'question_12_start_date': data.get('q12'),
+            'matcher_version': 0,
             'completed': 1
         }
         
@@ -730,7 +735,7 @@ def save_onboarding_responses():
         conn.commit()
         
         # Calculate and save matches - with the university store
-        calculate_and_save_matches_with_fallback(user_id, values)
+        recompute_matches(user_id)
         
         return jsonify({'success': True, 'message': 'Onboarding responses saved successfully'})
     
@@ -741,270 +746,71 @@ def save_onboarding_responses():
         cursor.close()
         conn.close()
 
-def calculate_and_save_matches_with_fallback(user_id, answers):
-    """Calculate university matches with the university store"""
-    conn = get_db_connection()
-    
-    # Try database first
-    if conn:
-        try:
-            cursor = conn.cursor()
-            # Get all universities from database
-            cursor.execute("SELECT * FROM universities")
-            universities_rows = cursor.fetchall()
-            
-            if universities_rows and len(universities_rows) > 0:
-                # Database has data, use it
-                # Ensure Row objects are properly converted to dicts with all columns including 'id'
-                universities = []
-                for row in universities_rows:
-                    uni_dict = dict(row)
-                    # Verify 'id' field exists
-                    if 'id' not in uni_dict:
-                        print(f"ERROR: Row factory not working! Row keys: {uni_dict.keys()}")
-                    universities.append(uni_dict)
-                save_matches_to_db(user_id, answers, universities, conn, cursor)
-                cursor.close()
-                conn.close()
-                print(f"Matches calculated from database: {len(universities)} universities")
-                return
-            else:
-                # Database is empty, use the university store
-                cursor.close()
-                conn.close()
-                print("Database empty, using the university store")
-        except Exception as e:
-            print(f"Database error during match calculation: {e}")
-            import traceback
-            traceback.print_exc()
-            if conn:
-                try:
-                    conn.close()
-                except:
-                    pass
-    
-    # Score against the stored universities
-    print("Using the university store for match calculation")
-    matches = uni_store.calculate_matches(answers, parse_cost_str)
-    
-    # Try to save to database if available
-    conn = get_db_connection()
-    if conn:
-        try:
-            cursor = conn.cursor()
-            
-            # Clear existing matches for this user first
-            cursor.execute("DELETE FROM university_matches WHERE user_id = ?", (user_id,))
-            conn.commit()
-            print(f"Cleared existing matches for user {user_id}")
-            
-            for match in matches:
-                # Insert university if it doesn't exist
-                uni = match['university']
-                cursor.execute('''
-                    INSERT OR IGNORE INTO universities (
-                        university_id, university_name, official_website, email_inquiry, phone_number,
-                        address, country, state, city, zip_code, latitude, longitude,
-                        campus_type, established, duration_undergraduation_course,
-                        duration_postgraduation_course, duration_phd_course,
-                        duration_diploma_course, duration_online_course, admission_req,
-                        cgpa, ielts, sat_gre_gmat, deadline_sem1, academic_calendar,
-                        medium, tuition_fee_annual, living_cost_annual, total_estimated_cost,
-                        scholarships, intl_services, accommodation, airport_pickup,
-                        pre_arrival, documents_required, image_url, program_level, course
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                ''', (
-                    uni.get('university_id'), uni.get('university_name'), uni.get('official_website'),
-                    uni.get('email_inquiry'), uni.get('phone_number'), uni.get('address'),
-                    uni.get('country'), uni.get('state'), uni.get('city'), uni.get('zip_code'),
-                    uni.get('latitude'), uni.get('longitude'), uni.get('campus_type'),
-                    uni.get('established'), uni.get('duration_undergraduation_course'),
-                    uni.get('duration_postgraduation_course'), uni.get('duration_phd_course'),
-                    uni.get('duration_diploma_course'), uni.get('duration_online_course'),
-                    uni.get('admission_req'), uni.get('cgpa'), uni.get('ielts'),
-                    uni.get('sat_gre_gmat'), uni.get('deadline_sem1'), uni.get('academic_calendar'),
-                    uni.get('medium'), uni.get('tuition_fee_annual'), uni.get('living_cost_annual'),
-                    uni.get('total_estimated_cost'), uni.get('scholarships'), uni.get('intl_services'),
-                    uni.get('accommodation'), uni.get('airport_pickup'), uni.get('pre_arrival'),
-                    uni.get('documents_required'), uni.get('image_url'), uni.get('program_level'),
-                    uni.get('course')
-                ))
-                
-                # Get university ID
-                cursor.execute("SELECT id FROM universities WHERE university_id = ?", (uni.get('university_id'),))
-                uni_row = cursor.fetchone()
-                if uni_row:
-                    uni_id = uni_row[0]
-                    # Insert match
-                    cursor.execute('''
-                        INSERT OR REPLACE INTO university_matches (user_id, university_id, match_score, match_reason)
-                        VALUES (?, ?, ?, ?)
-                    ''', (user_id, uni_id, match['match_score'], match['match_reason']))
-            
-            conn.commit()
-            cursor.close()
-            conn.close()
-            print(f"Saved {len(matches)} matches to the database")
-        except Exception as e:
-            print(f"Error saving matches to database: {e}")
-            import traceback
-            traceback.print_exc()
-            if conn:
-                try:
-                    conn.close()
-                except:
-                    pass
+_onboarding_columns_ready = False
 
-def save_matches_to_db(user_id, answers, universities, conn, cursor):
-    """Save calculated matches to database"""
-    
-    # First, delete all existing matches for this user to ensure fresh calculation
+
+def ensure_onboarding_columns():
+    """Columns added after the first release. Safe to call on every request; it only alters the table once."""
+    global _onboarding_columns_ready
+    if _onboarding_columns_ready:
+        return
+    conn = get_db_connection()
+    if not conn:
+        return
     try:
-        cursor.execute("DELETE FROM university_matches WHERE user_id = ?", (user_id,))
-        conn.commit()
-        print(f"Cleared existing matches for user {user_id}")
-    except Exception as e:
-        print(f"Error clearing old matches: {e}")
-    
-    matches = []
-    
-    for uni in universities:
-        score = calculate_match_score(answers, uni)
-        
-        # Only save universities with a minimum match score of 30
-        if score >= 30:
-            # Get university ID safely
-            uni_id = uni.get('id')
-            if uni_id is None:
-                print(f"Warning: University missing 'id' field: {uni.get('university_name', 'Unknown')}")
-                continue
-                
-            matches.append({
-                'user_id': user_id,
-                'university_id': uni_id,
-                'match_score': round(score, 2),
-                'match_reason': generate_match_reason(answers, uni, score)
-            })
-    
-    # Save matches
-    for match in matches:
-        cursor.execute('''
-            INSERT OR REPLACE INTO university_matches (user_id, university_id, match_score, match_reason)
-            VALUES (?, ?, ?, ?)
-        ''', (match['user_id'], match['university_id'], match['match_score'], match['match_reason']))
-    
-    conn.commit()
-
-def calculate_match_score(answers, university):
-    """Calculate match score between user and university (0-100)"""
-    score = 0
-    weights = {
-        'country': 0.25,
-        'budget': 0.25,
-        'level': 0.15,
-        'stream': 0.15,
-        'scholarships': 0.10,
-        'services': 0.10
-    }
-    
-    # Country match
-    preferred_countries_str = answers.get('question_1_preferred_countries') or ''
-    if preferred_countries_str:
-        if preferred_countries_str.startswith('['):
+        cur = conn.cursor()
+        for column, ddl in (('nationality', 'VARCHAR(100)'), ('question_11_scholarship_interest', 'VARCHAR(20)'), ('matcher_version', 'INT DEFAULT 0')):
             try:
-                preferred_countries = json.loads(preferred_countries_str)
-            except:
-                preferred_countries = [c.strip() for c in preferred_countries_str.replace('[', '').replace(']', '').split(',') if c.strip()]
-        else:
-            preferred_countries = [c.strip() for c in preferred_countries_str.split(',') if c.strip()]
-    else:
-        preferred_countries = []
-    
-    uni_country = (university.get('country') or '').strip()
-    if uni_country and preferred_countries:
-        if any(uni_country.lower() == pc.lower() or uni_country.lower() in pc.lower() or pc.lower() in uni_country.lower() for pc in preferred_countries):
-            score += 100 * weights['country']
-        else:
-            score += 20 * weights['country']
-    elif not preferred_countries:
-        score += 70 * weights['country']
-    else:
-        score += 20 * weights['country']
-    
-    # Budget match
-    budget_min = answers.get('question_5_budget_min') or 0
-    budget_max = answers.get('question_5_budget_max') or 100000
-    total_cost = parse_cost_str(university.get('total_estimated_cost'))
-    
-    # If no cost data available, give neutral score
-    if total_cost is None:
-        score += 50 * weights['budget']
-    elif budget_min <= total_cost <= budget_max:
-        score += 100 * weights['budget']
-    elif total_cost < budget_min:
-        score += 80 * weights['budget']
-    elif total_cost <= budget_max * 1.2:
-        score += 60 * weights['budget']
-    else:
-        score += 20 * weights['budget']
-    
-    # Study level match
-    study_level = (answers.get('question_2_study_level') or '').lower()
-    program_level = (university.get('program_level') or '').lower()
-    course = (university.get('course') or '').lower()
-    
-    if study_level and (study_level in program_level or study_level in course):
-        score += 100 * weights['level']
-    else:
-        score += 70 * weights['level']
-    
-    # Stream/Field match
-    preferred_stream = (answers.get('question_3_preferred_stream') or '').lower()
-    uni_courses = (university.get('course') or '').lower()
-    
-    if preferred_stream and preferred_stream in uni_courses:
-        score += 100 * weights['stream']
-    elif not preferred_stream:
-        score += 70 * weights['stream']
-    else:
-        score += 40 * weights['stream']
-    
-    # Scholarships
-    scholarships = university.get('scholarships') or ''
-    scholarship_need = answers.get('question_11_scholarship_need')
-    needs_scholarship = scholarship_need == 1 or scholarship_need == True or str(scholarship_need).lower() == 'true'
-    
-    if needs_scholarship and scholarships:
-        score += 100 * weights['scholarships']
-    elif scholarships:
-        score += 50 * weights['scholarships']
-    elif needs_scholarship and not scholarships:
-        score += 10 * weights['scholarships']
-    
-    # International services
-    intl_services = university.get('intl_services') or ''
-    if intl_services:
-        score += 100 * weights['services']
-    
-    return min(score, 100)
+                cur.execute(f"SELECT {column} FROM onboarding_responses LIMIT 1")
+                cur.fetchall()
+            except Exception:
+                cur.execute(f"ALTER TABLE onboarding_responses ADD COLUMN {column} {ddl}")
+                conn.commit()
+        cur.close()
+        _onboarding_columns_ready = True
+    finally:
+        conn.close()
 
-def generate_match_reason(answers, university, score):
-    """Generate a reason for the match"""
-    reasons = []
-    
-    if score >= 80:
-        reasons.append(f"Excellent match for your profile")
-    elif score >= 60:
-        reasons.append(f"Good match for your preferences")
-    else:
-        reasons.append(f"Fair match")
-    
-    preferred_countries_str = answers.get('question_1_preferred_countries') or ''
-    uni_country = university.get('country') or ''
-    if preferred_countries_str and uni_country and uni_country in preferred_countries_str:
-        reasons.append(f"Located in your preferred country: {uni_country}")
-    
-    return "; ".join(reasons)
+
+def recompute_matches(user_id):
+    """Score every university against this person's answers and store the ones worth showing."""
+    answers = get_onboarding_answers(user_id)
+    if not answers or not answers.get('completed'):
+        return 0
+    conn = get_db_connection()
+    if not conn:
+        raise RuntimeError('Database connection error')
+    try:
+        cur = conn.cursor()
+        cur.execute("SELECT * FROM universities")
+        rows = []
+        for uni in (dict(r) for r in cur.fetchall()):
+            score, reasons = matcher.score_university(answers, uni)
+            if score >= 35 and uni.get('id') is not None:
+                rows.append((user_id, uni['id'], score, '; '.join(reasons) or 'Fits your profile on cost, level and course'))
+        cur.execute("DELETE FROM university_matches WHERE user_id = ?", (user_id,))
+        for i in range(0, len(rows), 150):
+            batch = rows[i:i + 150]
+            cur.execute("INSERT OR REPLACE INTO university_matches (user_id, university_id, match_score, match_reason) VALUES "
+                        + ", ".join(["(?, ?, ?, ?)"] * len(batch)), [v for row in batch for v in row])
+        cur.execute("UPDATE onboarding_responses SET matcher_version = ? WHERE user_id = ?", (matcher.MATCHER_VERSION, user_id))
+        conn.commit()
+        cur.close()
+        return len(rows)
+    finally:
+        conn.close()
+
+
+def ensure_matches(user_id):
+    """Matches are worked out from the saved answers. If the scoring rules have changed since, redo them once."""
+    try:
+        ensure_onboarding_columns()
+        answers = get_onboarding_answers(user_id)
+        if answers and answers.get('completed') and int(answers.get('matcher_version') or 0) != matcher.MATCHER_VERSION:
+            recompute_matches(user_id)
+    except Exception as exc:
+        print(f"ensure_matches failed for {user_id}: {exc}")
+
 
 # ============ Perfect Matches & Dashboard Routes ============
 
@@ -1017,8 +823,9 @@ def perfect_matches():
 @app.route('/api/matches', methods=['GET'])
 @login_required
 def get_matches():
-    """Get matched universities with the university store"""
+    """The signed-in person's matches, best first"""
     user_id = session['user_id']
+    ensure_matches(user_id)
     
     # Get filter parameters
     filter_countries = request.args.get('countries', '')
@@ -1122,76 +929,8 @@ def get_matches():
                 except:
                     pass
     
-    # Score against the stored universities
-    print("Using the university store for get_matches")
-    answers = get_onboarding_answers(user_id)
-    if not answers:
-        return jsonify({'matches': [], 'total': 0, 'page': 1, 'per_page': per_page, 'pages': 0})
-    
-    all_matches = uni_store.calculate_matches(answers, parse_cost_str)
-    print(f"Found {len(all_matches)} unique matched universities (after deduplication and filtering)")
-    
-    # Get user favorites to mark them
-    favorite_ids = set()
-    conn_fav = get_db_connection()
-    if conn_fav:
-        try:
-            cursor_fav = conn_fav.cursor()
-            cursor_fav.execute('SELECT university_id_str FROM user_favorites WHERE user_id = ?', (user_id,))
-            favorite_ids = set(row[0] for row in cursor_fav.fetchall())
-            cursor_fav.close()
-            conn_fav.close()
-        except:
-            pass
-    
-    # Apply filters
-    filtered_matches = all_matches
-    if filter_countries:
-        countries = [c.strip().lower() for c in filter_countries.split(',')]
-        filtered_matches = [m for m in filtered_matches if m['university'].get('country', '').lower() in countries]
-    
-    # Sort
-    if sort_by == 'budget':
-        filtered_matches.sort(key=lambda x: parse_cost_str(x['university'].get('total_estimated_cost')) or 0)
-    elif sort_by == 'name':
-        filtered_matches.sort(key=lambda x: x['university'].get('university_name', ''))
-    
-    # Paginate
-    total = len(filtered_matches)
-    start_idx = (page - 1) * per_page
-    end_idx = start_idx + per_page
-    paginated_matches = filtered_matches[start_idx:end_idx]
-    
-    # Format results
-    results = []
-    for match in paginated_matches:
-        uni = match['university']
-        uni_id = uni.get('university_id') or str(uni.get('id', ''))
-        results.append({
-            'id': uni_id,  # the university's id
-            'name': uni.get('university_name') or 'University',
-            'country': uni.get('country') or 'N/A',
-            'city': uni.get('city') or 'N/A',
-            'match_score': float(match.get('match_score') or 0),
-            'match_reason': match.get('match_reason') or 'Good match',
-            'tuition_fee': parse_cost_str(uni.get('tuition_fee_annual')),
-            'living_cost': parse_cost_str(uni.get('living_cost_annual')),
-            'total_cost': parse_cost_str(uni.get('total_estimated_cost')),
-            'scholarships': uni.get('scholarships'),
-            'website': uni.get('official_website'),
-            'course': uni.get('course'),
-            'is_favorite': uni_id in favorite_ids,
-            'is_shortlisted': match.get('is_shortlisted', False),
-            'image_url': uni.get('image_url')
-        })
-    
-    return jsonify({
-        'matches': results,
-        'total': total,
-        'page': page,
-        'per_page': per_page,
-        'pages': (total + per_page - 1) // per_page
-    })
+    return jsonify({'matches': [], 'total': 0, 'page': 1, 'per_page': per_page, 'pages': 0})
+
 
 @app.route('/dashboard')
 @login_required
@@ -1207,6 +946,7 @@ def dashboard_overview():
     One row per university: the same university can match through several courses, so the best-scoring course stands for it.
     """
     user_id = session['user_id']
+    ensure_matches(user_id)
     conn = get_db_connection()
     if not conn:
         return jsonify({'error': 'The database is not reachable right now'}), 503
@@ -1223,6 +963,8 @@ def dashboard_overview():
         rows = [dict(r) for r in cur.fetchall()]
         cur.execute('SELECT university_id_str FROM user_favorites WHERE user_id = ?', (user_id,))
         favorite_ids = {str(r[0]) for r in cur.fetchall()}
+        cur.execute("SELECT DISTINCT country FROM universities WHERE country IS NOT NULL AND country <> ''")
+        covered = sorted(str(r[0]) for r in cur.fetchall())
         cur.close()
     finally:
         conn.close()
@@ -1275,6 +1017,7 @@ def dashboard_overview():
             'average_score': round(sum(float(r.get('match_score') or 0) for r in unique) / len(unique)) if unique else 0,
             'with_scholarships': sum(1 for r in unique if str(r.get('scholarships') or '').strip()),
         },
+        'coverage': {'countries': covered, 'missing': [c for c in matcher._list(answers.get('question_1_preferred_countries')) if c.lower() not in {x.lower() for x in covered}]},
         'top_matches': [card(r) for r in unique[:5]],
         'by_country': sorted(({'country': k, 'count': v} for k, v in by_country.items()), key=lambda x: -x['count'])[:6],
         'next_steps': [
@@ -2368,38 +2111,6 @@ def get_profile_stats():
         favorites_count = 0
         scholarships_with_unis = 0
     
-    # If no matches in DB, use the university store
-    if perfect_matches == 0 and answers:
-        all_matches = uni_store.calculate_matches(answers, parse_cost_str)
-        perfect_matches = len(all_matches)
-        scholarships_with_unis = len([m for m in all_matches if m['university'].get('scholarships')])
-    
-    # Calculate profile completion percentage
-    profile_complete = 0
-    profile_items = 0
-    
-    if user:
-        profile_items += 3  # username, email, first_name
-        if user.get('username'):
-            profile_complete += 1
-        if user.get('email'):
-            profile_complete += 1
-        if user.get('first_name'):
-            profile_complete += 1
-    
-    if answers:
-        profile_items += 12  # onboarding questions
-        profile_complete += 12  # All answers saved means 12 questions answered
-    
-    profile_percentage = int((profile_complete / max(profile_items, 1)) * 100) if profile_items > 0 else 0
-    
-    return jsonify({
-        'perfect_matches': perfect_matches,
-        'saved_universities': favorites_count,
-        'scholarships_found': scholarships_with_unis,
-        'profile_complete': profile_percentage,
-        'user_joined': user.get('created_at') if user else 'Just now'
-    })
 
 
 @app.route('/api/interview-feedback', methods=['POST'])

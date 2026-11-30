@@ -478,11 +478,13 @@ function saveOnboardingAnswers() {
         q5_min: answers.budget ? parseFloat(answers.budget.split('-')[0]?.replace(/[^0-9.]/g, '')) || 0 : 0,
         q5_max: answers.budget ? parseFloat(answers.budget.split('-')[1]?.replace(/[^0-9.]/g, '')) || 100000 : 100000,
         q6: answers.study_preference || '',
-        q7: answers.qualification || '',
+        q7: answers.marks || '',
+        marks: answers.marks || '',
         q8: answers.english || '',
-        q9: answers.study_preference || '',
+        q9: '',
         q10: answers.career_goals || '',
-        q11: answers.scholarship === 'Yes' ? 'Essential' : answers.scholarship === 'Maybe' ? 'Important' : 'Not Required',
+        scholarship: answers.scholarship || '',
+        nationality: answers.nationality || '',
         q12: answers.timeline || ''
     };
     
