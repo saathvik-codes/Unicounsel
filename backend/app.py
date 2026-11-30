@@ -19,6 +19,7 @@ from authlib.integrations.flask_client import OAuth
 from db_config import get_db_connection, create_database, create_tables
 import matcher
 from adapters import fees, media, places
+from adapters import scholarships as scholarships_adapter
 from university_store import uni_store
 import live_data
 
@@ -578,32 +579,65 @@ def get_filter_data():
         return jsonify({'countries': [], 'budget_min': 0, 'budget_max': 100000})
 
 
-@app.route('/api/scholarships', methods=['GET'])
+@app.route('/api/scholarships')
 @login_required
-def get_scholarships():
-    """Aggregate scholarship entries from the universities and return deduplicated list."""
+def api_scholarships():
+    """Scholarships named in our university records, grouped by name: ?q=merit&country=Australia
+    Only what the records say. No amounts, deadlines or odds are invented."""
+    q = (request.args.get('q') or '').strip().lower()
+    country = (request.args.get('country') or '').strip().lower()
+    conn = get_db_connection()
     try:
-        universities = uni_store.get_all_universities()
-        seen = {}
-        for u in universities:
-            s = u.get('scholarships') or ''
-            if not s:
+        cur = conn.cursor()
+        cur.execute("SELECT university_id, university_name, country, city, official_website, scholarships FROM universities WHERE scholarships IS NOT NULL AND scholarships <> ''")
+        rows = [dict(r) for r in cur.fetchall()]
+    finally:
+        conn.close()
+    grouped, countries = {}, set()
+    for r in rows:
+        countries.add(r.get('country') or '')
+        if country and (r.get('country') or '').lower() != country:
+            continue
+        for part in re.split(r'\s*;\s*|[\r\n]+', r.get('scholarships') or ''):
+            name = part.strip(' .')
+            if len(name) < 4:
                 continue
-            # split by common separators
-            parts = [p.strip() for p in re.split(r"[;|\\n\\r]+", s) if p.strip()]
-            for p in parts:
-                key = p.lower()
-                if key in seen:
-                    seen[key]['count'] += 1
-                else:
-                    seen[key] = {'text': p, 'count': 1, 'sample_university': u.get('university_name')}
+            if q and q not in name.lower() and q not in (r.get('university_name') or '').lower():
+                continue
+            g = grouped.setdefault(name.lower(), {'name': name, 'tags': [t for t, rx in (('Merit', r'merit|excellence|academic|achiev'), ('Need based', r'need|equity|access|hardship'), ('International', r'international|overseas'),
+                                                                                       ('Research', r'research|phd|hdr|doctor'), ('Postgraduate', r'postgrad|master'), ('Undergraduate', r'undergrad|bachelor')) if re.search(rx, name, re.I)], 'universities': []})
+            if not any(u['id'] == r['university_id'] for u in g['universities']):
+                g['universities'].append({'id': r['university_id'], 'name': r.get('university_name'), 'country': r.get('country'), 'city': r.get('city'), 'website': r.get('official_website')})
+    items = sorted(grouped.values(), key=lambda g: (-len(g['universities']), g['name']))
+    return jsonify({'scholarships': items, 'countries': sorted(c for c in countries if c), 'total': len(items)})
 
-        scholarships = list(seen.values())
-        # Sort by frequency
-        scholarships.sort(key=lambda x: x['count'], reverse=True)
-        return jsonify({'scholarships': scholarships})
-    except Exception as e:
-        return jsonify({'scholarships': []})
+
+@app.route('/api/scholarships/lookup')
+@login_required
+def api_scholarship_lookup():
+    """What a university's own scholarship pages list. ?university_id=00026A. Stored for a week."""
+    uid = (request.args.get('university_id') or '').strip()
+    conn = get_db_connection()
+    try:
+        cur = conn.cursor()
+        cur.execute("CREATE TABLE IF NOT EXISTS scholarship_lookups (university_ref VARCHAR(32) PRIMARY KEY, payload TEXT, fetched_at VARCHAR(32))")
+        cur.execute("SELECT payload, fetched_at FROM scholarship_lookups WHERE university_ref = ?", (uid,))
+        row = cur.fetchone()
+        if row and (datetime.utcnow() - datetime.strptime(row[1], '%Y-%m-%d %H:%M:%S')).days < 7:
+            return jsonify(json.loads(row[0]))
+        cur.execute("SELECT university_name, official_website FROM universities WHERE university_id = ? LIMIT 1", (uid,))
+        uni = cur.fetchone()
+        if not uni:
+            return jsonify({'error': 'Unknown university'}), 404
+        result = scholarships_adapter.lookup(uni[1])
+        result['website'] = uni[1] or ''
+        result['checked_at'] = datetime.utcnow().strftime('%Y-%m-%d')
+        cur.execute("INSERT OR REPLACE INTO scholarship_lookups (university_ref, payload, fetched_at) VALUES (?, ?, ?)", (uid, json.dumps(result), datetime.utcnow().strftime('%Y-%m-%d %H:%M:%S')))
+        conn.commit()
+        return jsonify(result)
+    finally:
+        conn.close()
+
 
 @app.route('/api/onboarding/questions', methods=['GET'])
 @login_required
@@ -1059,7 +1093,7 @@ def dashboard_overview():
             {'done': shortlisted > 0, 'label': 'Shortlist the ones you would apply to', 'href': '/favorites'},
             {'done': None, 'label': 'Compare fees across your shortlist', 'href': '/fee-comparison'},
             {'done': None, 'label': 'Check scholarships you qualify for', 'href': '/scholarships'},
-            {'done': None, 'label': 'Check your visa chances', 'href': '/visa-probability'},
+            {'done': None, 'label': 'See what is around your campus', 'href': '/location-explorer'},
         ],
     })
 
@@ -1076,12 +1110,6 @@ def cost_calculator():
 def fee_comparison():
     user = get_user_by_id(session['user_id'])
     return render_template('fee_comparison.html', user=user)
-
-@app.route('/visa-probability')
-@login_required
-def visa_probability():
-    user = get_user_by_id(session['user_id'])
-    return render_template('visa_probability_custom.html', user=user)
 
 @app.route('/location-explorer')
 @login_required
@@ -1463,108 +1491,6 @@ def compare_fees():
 
 # ============ Visa Probability Calculator ============
 
-@app.route('/api/visa-probability', methods=['POST'])
-@login_required
-def calculate_visa_probability():
-    """Calculate visa probability based on user profile"""
-    user_id = session['user_id']
-    data = request.get_json()
-    
-    country = data.get('country', '')
-    visa_type = data.get('visa_type', 'Student')
-    
-    # Get user onboarding data
-    answers = get_onboarding_answers(user_id)
-    
-    # Calculate probability score (0-100)
-    score = 50  # Base score
-    factors = []
-    
-    # Language proficiency
-    lang_prof = (answers.get('question_8_language_proficiency') or '') if answers else ''
-    if 'Native' in lang_prof or 'Fluent' in lang_prof:
-        score += 20
-        factors.append({'factor': 'Strong language proficiency', 'impact': '+20%'})
-    elif 'Intermediate' in lang_prof:
-        score += 10
-        factors.append({'factor': 'Intermediate language skills', 'impact': '+10%'})
-    
-    # Academic readiness
-    readiness = (answers.get('question_7_admission_readiness') or '') if answers else ''
-    if 'Very Confident' in readiness:
-        score += 15
-        factors.append({'factor': 'Strong academic profile', 'impact': '+15%'})
-    elif 'Confident' in readiness:
-        score += 10
-        factors.append({'factor': 'Good academic profile', 'impact': '+10%'})
-    
-    # Financial capability
-    budget_max = answers.get('question_5_budget_max', 0) if answers else 0
-    if budget_max > 50000:
-        score += 15
-        factors.append({'factor': 'Strong financial capability', 'impact': '+15%'})
-    elif budget_max > 30000:
-        score += 10
-        factors.append({'factor': 'Good financial capability', 'impact': '+10%'})
-    
-    # Country-specific adjustments
-    if country in ['Australia', 'Canada', 'UK']:
-        score += 5
-        factors.append({'factor': f'{country} has streamlined student visa process', 'impact': '+5%'})
-    
-    score = min(100, max(0, score))
-    
-    # Determine status
-    if score >= 80:
-        status = 'Excellent'
-        status_color = 'green'
-    elif score >= 60:
-        status = 'Good'
-        status_color = 'blue'
-    elif score >= 40:
-        status = 'Fair'
-        status_color = 'yellow'
-    else:
-        status = 'Needs Improvement'
-        status_color = 'red'
-    
-    result = {
-        'score': round(score, 1),
-        'status': status,
-        'status_color': status_color,
-        'factors': factors,
-        'recommendations': [
-            'Improve language proficiency (IELTS/TOEFL)' if score < 70 else 'Maintain strong language skills',
-            'Strengthen financial documentation' if budget_max < 30000 else 'Ensure all financial documents are ready',
-            'Prepare statement of purpose and recommendation letters',
-            'Check specific visa requirements for ' + country
-        ]
-    }
-    
-    # Save assessment
-    conn = get_db_connection()
-    if conn:
-        try:
-            cursor = conn.cursor()
-            cursor.execute('''
-                INSERT INTO visa_assessments (user_id, country, visa_type, probability_score, assessment_data)
-                VALUES (?, ?, ?, ?, ?)
-            ''', (user_id, country, visa_type, score, json.dumps(result)))
-            conn.commit()
-            cursor.close()
-        except Exception as e:
-            print(f"Error saving visa assessment: {e}")
-        finally:
-            conn.close()
-    
-    return jsonify(result)
-
-# ============ Resume Builder ============
-
-# ==================== Places near a campus (OpenStreetMap) ====================
-_places_cache = {}
-
-
 @app.route('/api/places')
 @login_required
 def api_places():
@@ -1703,6 +1629,60 @@ def api_university_gallery(uid):
     if photos is None:
         return jsonify({'photos': [], 'error': 'The photo library did not answer. Try again in a minute.'}), 503
     return jsonify({'photos': photos, 'source': 'Wikimedia Commons'})
+
+
+
+# ==================== Cost estimates built from data, not constants ====================
+@app.route('/api/rates')
+@login_required
+def api_rates():
+    return jsonify({'rates': live_data.rates()})
+
+
+@app.route('/api/cost-estimate')
+@login_required
+def api_cost_estimate():
+    """?country=CA (ISO code). Tuition and living costs, each with where it came from.
+
+    Where we hold university records for the country, the median of those records is used. Anywhere else, living costs are scaled from the
+    records we do hold using the World Bank price level (US = 100), so a country with higher prices gets a higher estimate."""
+    code = (request.args.get('country') or '').upper()
+    countries = {c['code']: c['name'] for c in live_data.countries()}
+    name = countries.get(code)
+    if not name:
+        return jsonify({'error': 'Unknown country'}), 400
+    conn = get_db_connection()
+    try:
+        cur = conn.cursor()
+        cur.execute("SELECT country, tuition_fee_annual, living_cost_annual FROM universities")
+        rows = [dict(r) for r in cur.fetchall()]
+    finally:
+        conn.close()
+    by_name = {v.lower(): k for k, v in countries.items()}
+
+    def median(values):
+        v = sorted(x for x in values if x)
+        return v[len(v) // 2] if v else None
+
+    own = [r for r in rows if (r.get('country') or '').lower() == name.lower()]
+    out = {'country': name, 'price_level': live_data.price_level(code), 'tuition': None, 'living': None, 'note': ''}
+    t, l = median([parse_cost_str(r.get('tuition_fee_annual')) for r in own]), median([parse_cost_str(r.get('living_cost_annual')) for r in own])
+    if t:
+        out['tuition'] = {'amount': t, 'source': f'Median tuition across {len(own)} course records for {name} in our university data'}
+    if l:
+        out['living'] = {'amount': l, 'source': f'Median living costs across {len(own)} course records for {name} in our university data'}
+    elif out['price_level']:
+        implied = []
+        for cname in {(r.get('country') or '') for r in rows}:
+            pl = live_data.price_level(by_name.get(cname.lower()))
+            m = median([parse_cost_str(r.get('living_cost_annual')) for r in rows if (r.get('country') or '') == cname])
+            if pl and m:
+                implied.append(m / (pl / 100.0))
+        base = median(implied)
+        if base:
+            out['living'] = {'amount': round(base * out['price_level'] / 100.0, -2), 'source': f"Estimated: living costs in our records, scaled by {name}'s World Bank price level ({out['price_level']:.0f} where the US is 100)"}
+            out['note'] = 'The living-cost figure is an estimate from price levels, not a published student budget. Replace it with the university\'s own figure if it gives one.'
+    return jsonify(out)
 
 
 
