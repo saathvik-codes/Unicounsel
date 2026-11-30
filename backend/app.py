@@ -273,21 +273,33 @@ def inject_site_counts():
 
 
 @app.route('/')
-def index():
+def landing():
+    """The public home page. People who are already signed in go straight on to their dashboard or onboarding."""
     if 'user_id' in session:
-        # Check if onboarding is completed
-        user_id = session['user_id']
-        answers = get_onboarding_answers(user_id)
-        if answers:
-            completed = answers.get('completed')
-            if completed == 1 or completed is True or str(completed) == '1':
-                return redirect(url_for('dashboard'))
+        answers = get_onboarding_answers(session['user_id'])
+        if answers and answers.get('completed'):
+            return redirect(url_for('dashboard'))
         return redirect(url_for('check_onboarding'))
-    return redirect(url_for('landing'))
+    rows = uni_store.get_all_universities()
+    seen, featured = set(), []
+    for u in rows:
+        name = (u.get('university_name') or '').strip()
+        if name and name.lower() not in seen and u.get('image_url'):
+            seen.add(name.lower())
+            featured.append({'name': name, 'city': u.get('city') or '', 'country': u.get('country') or '', 'image_url': u.get('image_url')})
+    by_country = {}
+    for u in featured:
+        by_country.setdefault(u['country'], []).append(u)
+    # a few from each country, so the page shows the whole range of the data
+    mixed = [u for group in zip(*[g for g in by_country.values()]) for u in group] if len(by_country) > 1 else featured
+    stats = {'courses': len(rows), 'countries': len({(u.get('country') or '').strip() for u in rows if u.get('country')})}
+    return render_template('landing.html', featured=(mixed or featured)[:6], stats=stats)
+
 
 @app.route('/landing')
-def landing():
-    return render_template('landing.html')
+def landing_legacy():
+    return redirect(url_for('landing'), code=301)
+
 
 @app.route('/login', methods=['GET', 'POST'])
 def login():
@@ -1026,7 +1038,7 @@ def dashboard_overview():
             {'done': shortlisted > 0, 'label': 'Shortlist the ones you would apply to', 'href': '/favorites'},
             {'done': None, 'label': 'Compare fees across your shortlist', 'href': '/fee-comparison'},
             {'done': None, 'label': 'Check scholarships you qualify for', 'href': '/scholarships'},
-            {'done': None, 'label': 'Work through the visa checklist', 'href': '/visa-checklist'},
+            {'done': None, 'label': 'Check your visa chances', 'href': '/visa-probability'},
         ],
     })
 
@@ -1081,42 +1093,6 @@ def scholarships():
 def accommodation():
     user = get_user_by_id(session['user_id'])
     return render_template('accommodation_finder.html', user=user)
-
-@app.route('/job-market')
-@login_required
-def job_market():
-    user = get_user_by_id(session['user_id'])
-    return render_template('job_market.html', user=user)
-
-@app.route('/career-roadmap')
-@login_required
-def career_roadmap():
-    user = get_user_by_id(session['user_id'])
-    return render_template('course_to_career.html', user=user)
-
-@app.route('/visa-checklist')
-@login_required
-def visa_checklist():
-    user = get_user_by_id(session['user_id'])
-    return render_template('visa_checklist.html', user=user)
-
-@app.route('/safety-score')
-@login_required
-def safety_score():
-    user = get_user_by_id(session['user_id'])
-    return render_template('safety_city_insights.html', user=user)
-
-@app.route('/ai-mentor')
-@login_required
-def ai_mentor():
-    # There is no AI Mentor screen yet, so send people to the dashboard instead of an error page
-    return redirect(url_for('dashboard'))
-
-@app.route('/interview-trainer')
-@login_required
-def interview_trainer():
-    user = get_user_by_id(session['user_id'])
-    return render_template('interview_trainer.html', user=user)
 
 @app.route('/resume-builder')
 @login_required
@@ -1814,259 +1790,6 @@ def get_accommodation_comparison():
 
 
 # ==================== JOB MARKET & CAREER ==================== 
-@app.route('/api/job-market', methods=['GET'])
-@login_required
-def get_job_market():
-    """Get job market data by country/city"""
-    country = request.args.get('country', '')
-    city = request.args.get('city', '')
-    
-    # Job market data by region
-    job_data = {
-        'Australia': {
-            'Melbourne': {
-                'jobs': [
-                    {'title': 'Software Engineer', 'salary': '90K-120K AUD', 'companies': 15, 'growth': '+12%', 'demand': 'Very High'},
-                    {'title': 'Data Scientist', 'salary': '95K-130K AUD', 'companies': 12, 'growth': '+18%', 'demand': 'Very High'},
-                    {'title': 'Product Manager', 'salary': '85K-125K AUD', 'companies': 8, 'growth': '+8%', 'demand': 'High'},
-                    {'title': 'UX/UI Designer', 'salary': '75K-105K AUD', 'companies': 10, 'growth': '+15%', 'demand': 'High'},
-                    {'title': 'Cloud Architect', 'salary': '100K-140K AUD', 'companies': 7, 'growth': '+22%', 'demand': 'Very High'},
-                    {'title': 'Business Analyst', 'salary': '70K-100K AUD', 'companies': 14, 'growth': '+5%', 'demand': 'Medium'},
-                ],
-                'top_employers': ['Google Australia', 'Microsoft Australia', 'Amazon Australia', 'IBM Australia', 'Atlassian'],
-                'avg_salary': 95000,
-                'job_growth': '12%',
-                'unemployment_rate': '3.5%'
-            },
-            'Sydney': {
-                'jobs': [
-                    {'title': 'Software Engineer', 'salary': '92K-125K AUD', 'companies': 18, 'growth': '+13%', 'demand': 'Very High'},
-                    {'title': 'Finance Analyst', 'salary': '80K-115K AUD', 'companies': 20, 'growth': '+6%', 'demand': 'High'},
-                    {'title': 'Marketing Manager', 'salary': '78K-110K AUD', 'companies': 16, 'growth': '+9%', 'demand': 'High'},
-                    {'title': 'Data Engineer', 'salary': '98K-135K AUD', 'companies': 11, 'growth': '+20%', 'demand': 'Very High'},
-                ],
-                'top_employers': ['Commonwealth Bank', 'Westpac', 'NAB', 'ANZ', 'Telstra'],
-                'avg_salary': 105000,
-                'job_growth': '13%',
-                'unemployment_rate': '3.2%'
-            }
-        },
-        'Ethiopia': {
-            'Addis Ababa': {
-                'jobs': [
-                    {'title': 'Software Developer', 'salary': '6K-10K ETB', 'companies': 8, 'growth': '+25%', 'demand': 'Very High'},
-                    {'title': 'IT Support', 'salary': '4K-6K ETB', 'companies': 12, 'growth': '+15%', 'demand': 'High'},
-                    {'title': 'Database Admin', 'salary': '7K-11K ETB', 'companies': 6, 'growth': '+20%', 'demand': 'Very High'},
-                    {'title': 'Business Analyst', 'salary': '5K-8K ETB', 'companies': 10, 'growth': '+18%', 'demand': 'High'},
-                ],
-                'top_employers': ['Ethio Telecom', 'Commercial Bank of Ethiopia', 'Addis Software', 'Tech Innovation Hub'],
-                'avg_salary': 7500,
-                'job_growth': '25%',
-                'unemployment_rate': '4.8%'
-            }
-        }
-    }
-    
-    result = job_data.get(country, {}).get(city, {
-        'jobs': [],
-        'top_employers': [],
-        'avg_salary': 0,
-        'job_growth': '0%',
-        'unemployment_rate': 'N/A'
-    })
-    
-    return jsonify(result)
-
-
-# ==================== SAFETY & CITY INSIGHTS ====================
-@app.route('/api/safety-insights', methods=['GET'])
-@login_required
-def get_safety_insights():
-    """Get safety and city insights data"""
-    country = request.args.get('country', '')
-    city = request.args.get('city', '')
-    
-    safety_data = {
-        'Australia': {
-            'Melbourne': {
-                'safety_score': 8.5,
-                'crime_rate': 'Low',
-                'safety_index': 82,
-                'nightlife_safety': 8.2,
-                'women_safety': 8.8,
-                'neighborhoods': [
-                    {'name': 'Southbank', 'safety': 9.0, 'vibe': 'Cultural & Modern', 'cost': '$', 'students': 'High'},
-                    {'name': 'Carlton', 'safety': 8.5, 'vibe': 'Academic & Vibrant', 'cost': '$', 'students': 'Very High'},
-                    {'name': 'Fitzroy', 'safety': 8.0, 'vibe': 'Artsy & Alternative', 'cost': '$', 'students': 'Medium'},
-                    {'name': 'Brunswick', 'safety': 8.3, 'vibe': 'Trendy & Young', 'cost': '$$', 'students': 'High'},
-                ],
-                'health_facilities': 15,
-                'public_transport_safety': 9.0,
-                'emergency_services': 'Excellent',
-                'student_resources': ['24/7 Campus Security', 'Student Counseling', 'Emergency Hotlines', 'Campus Patrols'],
-                'tips': ['Avoid walking alone late at night', 'Use well-lit areas', 'Trust local advice', 'Keep valuables hidden']
-            },
-            'Sydney': {
-                'safety_score': 8.7,
-                'crime_rate': 'Low',
-                'safety_index': 85,
-                'nightlife_safety': 8.5,
-                'women_safety': 9.0,
-                'neighborhoods': [
-                    {'name': 'Darling Harbour', 'safety': 9.2, 'vibe': 'Entertainment Hub', 'cost': '$$', 'students': 'Very High'},
-                    {'name': 'Newtown', 'safety': 8.1, 'vibe': 'Bohemian & Diverse', 'cost': '$', 'students': 'Very High'},
-                    {'name': 'Parramatta', 'safety': 8.4, 'vibe': 'Growing Hub', 'cost': '$', 'students': 'Medium'},
-                ],
-                'health_facilities': 22,
-                'public_transport_safety': 9.1,
-                'emergency_services': 'Excellent',
-                'student_resources': ['Campus Guard Service', 'Mental Health Support', 'Emergency Ride Home', 'Safety Workshops'],
-                'tips': ['Beaches are safe during daylight', 'Use Opal card for transport', 'Beach safety flags available', 'Check local advice']
-            }
-        },
-        'Ethiopia': {
-            'Addis Ababa': {
-                'safety_score': 7.2,
-                'crime_rate': 'Moderate',
-                'safety_index': 72,
-                'nightlife_safety': 6.8,
-                'women_safety': 7.0,
-                'neighborhoods': [
-                    {'name': 'Bole', 'safety': 8.0, 'vibe': 'Upscale & Modern', 'cost': '$$', 'students': 'Medium'},
-                    {'name': 'Nifas Silk', 'safety': 7.5, 'vibe': 'University Area', 'cost': '$', 'students': 'Very High'},
-                    {'name': 'Atlas', 'safety': 7.2, 'vibe': 'Mixed Use', 'cost': '$', 'students': 'Medium'},
-                ],
-                'health_facilities': 8,
-                'public_transport_safety': 7.0,
-                'emergency_services': 'Good',
-                'student_resources': ['University Security', 'International Student Support', 'Emergency Hotline', 'Community Alerts'],
-                'tips': ['Stay in student-friendly areas', 'Avoid traveling at night alone', 'Keep copies of documents', 'Register with embassy']
-            }
-        }
-    }
-    
-    result = safety_data.get(country, {}).get(city, {
-        'safety_score': 0,
-        'crime_rate': 'Unknown',
-        'neighborhoods': [],
-        'student_resources': []
-    })
-    
-    return jsonify(result)
-
-
-# ==================== VISA CHECKLIST ====================
-@app.route('/api/visa-checklist', methods=['GET'])
-@login_required
-def get_visa_checklist():
-    """Get visa requirements and checklist"""
-    country = request.args.get('country', '')
-    
-    visa_data = {
-        'Australia': {
-            'visa_type': 'Student Visa (Subclass 500)',
-            'processing_time': '1-3 months',
-            'validity': '5 years',
-            'cost': 'AUD 550',
-            'requirements': [
-                {'item': 'Valid Passport', 'status': 'Mandatory', 'importance': 'Critical'},
-                {'item': 'Confirmed Enrollment Letter', 'status': 'Mandatory', 'importance': 'Critical'},
-                {'item': 'IELTS/TOEFL Score', 'status': 'Mandatory', 'importance': 'Critical'},
-                {'item': 'Financial Evidence (AUD 50K+)', 'status': 'Mandatory', 'importance': 'Critical'},
-                {'item': 'Medical Certificate (Form I693)', 'status': 'Mandatory', 'importance': 'Critical'},
-                {'item': 'Police Clearance', 'status': 'Mandatory', 'importance': 'Critical'},
-                {'item': 'Purpose of Stay Letter', 'status': 'Recommended', 'importance': 'High'},
-                {'item': 'Bank Statements (6 months)', 'status': 'Mandatory', 'importance': 'High'},
-                {'item': 'Tax Records', 'status': 'If applicable', 'importance': 'Medium'},
-                {'item': 'Travel Insurance', 'status': 'Recommended', 'importance': 'Medium'},
-            ],
-            'work_rights': 'Can work up to 20 hours/week during study, full-time during breaks',
-            'family_members': 'Can bring dependents',
-            'post_study': 'Post-study work visa available for 2-5 years depending on qualification',
-            'key_dates': [
-                {'event': 'Application Opens', 'date': '2024-01-01'},
-                {'event': 'Recommended Deadline', 'date': '2024-06-30'},
-                {'event': 'Processing Begins', 'date': 'Upon Complete Submission'},
-                {'event': 'Typical Decision', 'date': '6-12 weeks'},
-            ],
-            'contacts': {
-                'embassy': 'Australian High Commission',
-                'website': 'immi.homeaffairs.gov.au',
-                'helpline': '+61-2-6261-3305'
-            }
-        },
-        'Ethiopia': {
-            'visa_type': 'Student Visa',
-            'processing_time': '2-4 weeks',
-            'validity': '1 year',
-            'cost': 'Variable by nationality',
-            'requirements': [
-                {'item': 'Valid Passport', 'status': 'Mandatory', 'importance': 'Critical'},
-                {'item': 'Enrollment Letter', 'status': 'Mandatory', 'importance': 'Critical'},
-                {'item': 'Financial Proof', 'status': 'Mandatory', 'importance': 'Critical'},
-                {'item': 'Medical Certificate', 'status': 'Required', 'importance': 'Critical'},
-                {'item': 'Police Clearance', 'status': 'Recommended', 'importance': 'High'},
-                {'item': 'Yellow Fever Vaccination', 'status': 'Mandatory', 'importance': 'Critical'},
-                {'item': 'Travel Insurance', 'status': 'Recommended', 'importance': 'Medium'},
-                {'item': 'Bank Statements', 'status': 'Recommended', 'importance': 'High'},
-            ],
-            'work_rights': 'Part-time work may be allowed with special permission',
-            'family_members': 'Dependents possible with additional documents',
-            'post_study': 'Work visa options available',
-            'key_dates': [
-                {'event': 'Application Opens', 'date': '2024-01-15'},
-                {'event': 'Submission Deadline', 'date': '2024-07-15'},
-                {'event': 'Initial Review', 'date': '1-2 weeks'},
-                {'event': 'Approval Decision', 'date': '2-4 weeks'},
-            ],
-            'contacts': {
-                'embassy': 'Ethiopian Immigration Office',
-                'website': 'immigration.gov.et',
-                'helpline': '+251-11-123-4567'
-            }
-        }
-    }
-    
-    result = visa_data.get(country, {
-        'visa_type': 'Student Visa',
-        'requirements': [],
-        'contacts': {}
-    })
-    
-    return jsonify(result)
-
-
-# ==================== AI INTERVIEW TRAINER ====================
-@app.route('/api/interview-questions', methods=['GET'])
-@login_required
-def get_interview_questions():
-    """Get interview questions by category"""
-    category = request.args.get('category', 'general')
-    
-    questions_db = {
-        'general': [
-            {'id': 1, 'question': 'Tell me about yourself', 'category': 'Icebreaker', 'difficulty': 'Easy', 'tips': 'Keep it 2-3 minutes, focus on education and relevant experience'},
-            {'id': 2, 'question': 'Why do you want to study abroad?', 'category': 'Motivation', 'difficulty': 'Easy', 'tips': 'Show genuine interest in their program and the country'},
-            {'id': 3, 'question': 'What are your strengths and weaknesses?', 'category': 'Self-Assessment', 'difficulty': 'Medium', 'tips': 'Be honest but frame weaknesses positively'},
-            {'id': 4, 'question': 'What is your 5-year plan?', 'category': 'Career Goals', 'difficulty': 'Medium', 'tips': 'Show ambition and how their program fits your goals'},
-        ],
-        'technical': [
-            {'id': 5, 'question': 'Explain a technical project you worked on', 'category': 'Problem Solving', 'difficulty': 'Medium', 'tips': 'Use STAR method: Situation, Task, Action, Result'},
-            {'id': 6, 'question': 'How do you approach learning new technologies?', 'category': 'Learning', 'difficulty': 'Medium', 'tips': 'Mention continuous learning and specific examples'},
-            {'id': 7, 'question': 'Describe how you would solve a real-world problem', 'category': 'Critical Thinking', 'difficulty': 'Hard', 'tips': 'Think aloud, show your problem-solving process'},
-        ],
-        'behavioral': [
-            {'id': 8, 'question': 'Tell me about a time you overcame a challenge', 'category': 'Resilience', 'difficulty': 'Medium', 'tips': 'Use STAR method, focus on what you learned'},
-            {'id': 9, 'question': 'How do you handle working with people from different cultures?', 'category': 'Diversity', 'difficulty': 'Medium', 'tips': 'Show respect, adaptability, and cross-cultural communication'},
-            {'id': 10, 'question': 'Describe a time you failed and how you handled it', 'category': 'Growth Mindset', 'difficulty': 'Hard', 'tips': 'Be honest, focus on learning and improvement'},
-        ]
-    }
-    
-    questions = questions_db.get(category, questions_db['general'])
-    
-    return jsonify({'questions': questions})
-
-
 @app.route('/api/profile/stats', methods=['GET'])
 @login_required
 def get_profile_stats():
@@ -2112,82 +1835,4 @@ def get_profile_stats():
         scholarships_with_unis = 0
     
 
-
-@app.route('/api/interview-feedback', methods=['POST'])
-@login_required
-def submit_interview_feedback():
-    """Submit interview response and get AI feedback"""
-    data = request.get_json()
-    question_id = data.get('question_id')
-    response = data.get('response')
-    
-    if not response:
-        return jsonify({'error': 'No response provided'}), 400
-    
-    # Analyze response with simple AI metrics
-    word_count = len(response.split())
-    has_examples = any(word in response.lower() for word in ['example', 'project', 'achieved', 'accomplished'])
-    has_metrics = any(char.isdigit() for char in response)
-    has_learning = any(word in response.lower() for word in ['learned', 'improved', 'realized', 'understood'])
-    
-    # Calculate score
-    score = 0
-    feedback_points = []
-    
-    if 100 <= word_count <= 200:
-        score += 25
-    elif 200 < word_count <= 300:
-        score += 30
-    else:
-        feedback_points.append('Aim for 100-300 words for a complete answer')
-    
-    if has_examples:
-        score += 25
-    else:
-        feedback_points.append('Include specific examples from your experience')
-    
-    if has_metrics:
-        score += 20
-    else:
-        feedback_points.append('Use quantifiable metrics or results when possible')
-    
-    if has_learning:
-        score += 15
-    else:
-        feedback_points.append('Mention what you learned from the experience')
-    
-    if not feedback_points:
-        feedback_points.append('Excellent response! Keep up the great work.')
-    
-    # Save to database
-    conn = get_db_connection()
-    if conn:
-        cursor = conn.cursor()
-        try:
-            cursor.execute('''
-                INSERT INTO interview_responses 
-                (user_id, question_id, response_text, score, created_at)
-                VALUES (?, ?, ?, ?, ?)
-            ''', (session['user_id'], question_id, response, score, datetime.now()))
-            conn.commit()
-        except Exception as e:
-            print(f"Error saving response: {e}")
-        finally:
-            cursor.close()
-            conn.close()
-    
-    return jsonify({
-        'score': score,
-        'feedback': feedback_points,
-        'metrics': {
-            'word_count': word_count,
-            'has_examples': has_examples,
-            'has_metrics': has_metrics,
-            'has_learning': has_learning
-        }
-    })
-
-
-if __name__ == '__main__':
-    app.run(debug=True, port=5000)
 

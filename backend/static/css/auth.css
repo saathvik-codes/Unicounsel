@@ -13,14 +13,14 @@
 
 @layer tokens {
   :root {
-    color-scheme: dark;
-    --navy: #0f172a;
-    --navy-2: #131d35;
-    --ink: #e8eef5;
-    --muted: #94a3b8;
-    --line: #24314f;
-    --cyan: #00d9ff;
-    --danger: #fb7185;
+    color-scheme: only light;
+    --navy: #f6f8fb;
+    --navy-2: #ffffff;
+    --ink: #0f172a;
+    --muted: #475569;
+    --line: #cbd5e1;
+    --cyan: #0e7490;
+    --danger: #be123c;
     --radius: 14px;
     --font-display: "Literata", Georgia, serif;
     --font-body: "Manrope", system-ui, sans-serif;
@@ -51,7 +51,7 @@
   .auth-stage {
     display: none;
     position: relative;
-    background: color-mix(in srgb, var(--navy-2) 80%, black);
+    background: #eaf1f6;
     border-left: 1px solid var(--line);
     padding: clamp(1.5rem, 4vw, 3rem);
     flex-direction: column;
@@ -105,8 +105,8 @@
          border-radius: var(--radius); border: 1px solid transparent; font-weight: 700; text-decoration: none; cursor: pointer;
          transition: transform .12s, background .15s, border-color .15s; }
   .btn:active { transform: translateY(1px); }
-  .btn-primary { background: var(--cyan); color: #04202a; }
-  .btn-primary:hover { background: color-mix(in srgb, var(--cyan) 88%, white); }
+  .btn-primary { background: var(--cyan); color: #fff; }
+  .btn-primary:hover { background: #155e75; }
   .btn-ghost { background: transparent; border-color: var(--line); color: var(--ink); }
   .btn-ghost:hover { border-color: color-mix(in srgb, var(--cyan) 45%, var(--line)); }
   .actions { display: flex; gap: .75rem; }
@@ -142,3 +142,6 @@
     .btn, .control input { transition: none; }
   }
 }
+
+/* The sign-in artwork was drawn for a dark page; turn it light until new light artwork replaces it */
+.slide img { filter: invert(1) hue-rotate(180deg); mix-blend-mode: multiply; }
