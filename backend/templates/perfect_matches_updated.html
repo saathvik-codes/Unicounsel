@@ -142,7 +142,7 @@ async function loadMatches(page = 1) {
                                     match.match_score >= 70 ? 'bg-yellow-500/20 text-yellow-500' :
                                     'bg-gray-500/20 text-gray-500'
                                 }">
-                                    ${match.match_score}% Match
+                                    ${match.match_score}% Match${match.partial ? ' <span class="text-xs text-muted">Estimated</span>' : ''}
                                 </span>
                             </div>
                             
@@ -157,19 +157,19 @@ async function loadMatches(page = 1) {
                                 <div>
                                     <p class="text-muted mb-1">Tuition Fee</p>
                                     <p class="font-semibold text-primary">
-                                        $${match.tuition_fee ? match.tuition_fee.toLocaleString() : 'N/A'} /year
+                                        ${match.tuition_fee ? '$' + match.tuition_fee.toLocaleString() + ' /year' : '<span class="text-muted">Not published</span>'}
                                     </p>
                                 </div>
                                 <div>
                                     <p class="text-muted mb-1">Living Cost</p>
                                     <p class="font-semibold">
-                                        $${match.living_cost ? match.living_cost.toLocaleString() : 'N/A'} /year
+                                        ${match.living_cost ? '$' + match.living_cost.toLocaleString() + ' /year' : '<span class="text-muted">Not published</span>'}
                                     </p>
                                 </div>
                                 <div>
                                     <p class="text-muted mb-1">Total Estimated Cost</p>
                                     <p class="font-semibold text-green-500">
-                                        $${match.total_cost ? match.total_cost.toLocaleString() : 'N/A'} /year
+                                        ${match.total_cost ? '$' + match.total_cost.toLocaleString() + ' /year' : '<span class="text-muted">Not published</span>'}
                                     </p>
                                 </div>
                             </div>
