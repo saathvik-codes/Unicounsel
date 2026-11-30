@@ -18,7 +18,7 @@ from pathlib import Path
 from authlib.integrations.flask_client import OAuth
 from db_config import get_db_connection, create_database, create_tables
 import matcher
-from adapters import fees, media, places
+from adapters import fees, media, official, places
 from adapters import scholarships as scholarships_adapter
 from university_store import uni_store
 import live_data
@@ -579,44 +579,36 @@ def get_filter_data():
         return jsonify({'countries': [], 'budget_min': 0, 'budget_max': 100000})
 
 
-@app.route('/api/scholarships')
+@app.route('/api/scholarships/universities')
 @login_required
-def api_scholarships():
-    """Scholarships named in our university records, grouped by name: ?q=merit&country=Australia
-    Only what the records say. No amounts, deadlines or odds are invented."""
-    q = (request.args.get('q') or '').strip().lower()
-    country = (request.args.get('country') or '').strip().lower()
-    conn = get_db_connection()
-    try:
-        cur = conn.cursor()
-        cur.execute("SELECT university_id, university_name, country, city, official_website, scholarships FROM universities WHERE scholarships IS NOT NULL AND scholarships <> ''")
-        rows = [dict(r) for r in cur.fetchall()]
-    finally:
-        conn.close()
-    grouped, countries = {}, set()
-    for r in rows:
-        countries.add(r.get('country') or '')
-        if country and (r.get('country') or '').lower() != country:
-            continue
-        for part in re.split(r'\s*;\s*|[\r\n]+', r.get('scholarships') or ''):
-            name = part.strip(' .')
-            if len(name) < 4:
-                continue
-            if q and q not in name.lower() and q not in (r.get('university_name') or '').lower():
-                continue
-            g = grouped.setdefault(name.lower(), {'name': name, 'tags': [t for t, rx in (('Merit', r'merit|excellence|academic|achiev'), ('Need based', r'need|equity|access|hardship'), ('International', r'international|overseas'),
-                                                                                       ('Research', r'research|phd|hdr|doctor'), ('Postgraduate', r'postgrad|master'), ('Undergraduate', r'undergrad|bachelor')) if re.search(rx, name, re.I)], 'universities': []})
-            if not any(u['id'] == r['university_id'] for u in g['universities']):
-                g['universities'].append({'id': r['university_id'], 'name': r.get('university_name'), 'country': r.get('country'), 'city': r.get('city'), 'website': r.get('official_website')})
-    items = sorted(grouped.values(), key=lambda g: (-len(g['universities']), g['name']))
-    return jsonify({'scholarships': items, 'countries': sorted(c for c in countries if c), 'total': len(items)})
+def api_scholarship_universities():
+    """Universities in any country, live from OpenAlex: ?country=CA&q=toronto&page=1"""
+    code = (request.args.get('country') or '').upper() or None
+    q = (request.args.get('q') or '').strip() or None
+    data = live_data.universities(country=code, q=q, page=request.args.get('page', 1), per_page=20, sort='research')
+    return jsonify({'total': data.get('total', 0), 'page': data.get('page', 1), 'universities': [
+        {'id': u['id'], 'name': u['name'], 'city': u.get('city') or '', 'country': u.get('country') or '', 'website': u.get('website') or '', 'papers': u.get('papers') or 0} for u in data.get('results', [])]})
+
+
+@app.route('/api/scholarships/national')
+@login_required
+def api_scholarship_national():
+    """Official national programmes for a country, each page's own description read live. ?country=GB"""
+    code = (request.args.get('country') or '').upper()
+    if not re.fullmatch(r'[A-Z]{2}', code):
+        return jsonify({'error': 'Choose a country'}), 400
+    data = _cached(f'national|{code}', lambda: official.programmes(code), 24 * 3600)
+    return jsonify({'programmes': data or [], 'country': next((c['name'] for c in live_data.countries() if c['code'] == code), code)})
 
 
 @app.route('/api/scholarships/lookup')
 @login_required
 def api_scholarship_lookup():
-    """What a university's own scholarship pages list. ?university_id=00026A. Stored for a week."""
-    uid = (request.args.get('university_id') or '').strip()
+    """What one university's own scholarship pages list. ?uni_id=I185261750 (any university) or a table id. Stored for a week."""
+    uid = (request.args.get('uni_id') or request.args.get('university_id') or '').strip()
+    uni = _find_university(uid)
+    if not uni:
+        return jsonify({'error': 'Unknown university'}), 404
     conn = get_db_connection()
     try:
         cur = conn.cursor()
@@ -625,13 +617,15 @@ def api_scholarship_lookup():
         row = cur.fetchone()
         if row and (datetime.utcnow() - datetime.strptime(row[1], '%Y-%m-%d %H:%M:%S')).days < 7:
             return jsonify(json.loads(row[0]))
-        cur.execute("SELECT university_name, official_website FROM universities WHERE university_id = ? LIMIT 1", (uid,))
-        uni = cur.fetchone()
-        if not uni:
-            return jsonify({'error': 'Unknown university'}), 404
-        result = scholarships_adapter.lookup(uni[1])
-        result['website'] = uni[1] or ''
+        result = scholarships_adapter.lookup(uni.get('website'))
+        result['website'] = uni.get('website') or ''
         result['checked_at'] = datetime.utcnow().strftime('%Y-%m-%d')
+        rec = uni.get('record') or {}
+        if not rec:  # a university we also hold records for: show what those records name
+            cur.execute("SELECT scholarships FROM universities WHERE LOWER(university_name) = ? AND scholarships IS NOT NULL AND scholarships <> '' LIMIT 1", ((uni.get('name') or '').lower(),))
+            r2 = cur.fetchone()
+            rec = {'scholarships': r2[0]} if r2 else {}
+        result['on_file'] = [p.strip(' .') for p in re.split(r'\s*;\s*|[\r\n]+', rec.get('scholarships') or '') if len(p.strip()) > 3]
         cur.execute("INSERT OR REPLACE INTO scholarship_lookups (university_ref, payload, fetched_at) VALUES (?, ?, ?)", (uid, json.dumps(result), datetime.utcnow().strftime('%Y-%m-%d %H:%M:%S')))
         conn.commit()
         return jsonify(result)
@@ -1149,7 +1143,14 @@ def universities_explorer():
 @login_required
 def scholarships():
     user = get_user_by_id(session['user_id'])
-    return render_template('scholarship_finder.html', user=user)
+    answers = get_onboarding_answers(session['user_id']) or {}
+    aliases = {'usa': 'US', 'united states': 'US', 'us': 'US', 'america': 'US', 'uk': 'GB', 'united kingdom': 'GB', 'england': 'GB', 'uae': 'AE'}
+    default_code = None
+    for wanted in matcher._list(answers.get('question_1_preferred_countries')):
+        default_code = aliases.get(wanted.lower()) or next((c['code'] for c in live_data.countries() if c['name'].lower() == wanted.lower()), None)
+        if default_code:
+            break
+    return render_template('scholarship_finder.html', user=user, default_code=default_code)
 
 @app.route('/profile')
 @login_required

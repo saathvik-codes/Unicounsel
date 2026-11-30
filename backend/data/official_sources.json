@@ -1,0 +1,291 @@
+{
+ "GB": {
+  "name": "United Kingdom",
+  "visa": [
+   "https://www.gov.uk/student-visa/documents-you-must-provide",
+   "https://www.gov.uk/student-visa/money"
+  ],
+  "costs": [
+   "https://www.gov.uk/student-visa/money"
+  ],
+  "scholarships": [
+   {
+    "name": "Chevening Scholarships",
+    "url": "https://www.chevening.org/scholarships/"
+   },
+   {
+    "name": "Commonwealth Scholarships",
+    "url": "https://cscuk.fcdo.gov.uk/scholarships/"
+   }
+  ]
+ },
+ "CA": {
+  "name": "Canada",
+  "visa": [
+   "https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/study-permit/get-documents.html"
+  ],
+  "costs": [
+   "https://www.educanada.ca/study-plan-etudes/costs-couts/index.aspx?lang=eng"
+  ],
+  "scholarships": [
+   {
+    "name": "Vanier Canada Graduate Scholarships",
+    "url": "https://vanier.gc.ca/en/home-accueil.html"
+   },
+   {
+    "name": "EduCanada scholarships",
+    "url": "https://www.educanada.ca/scholarships-bourses/index.aspx?lang=eng"
+   }
+  ]
+ },
+ "AU": {
+  "name": "Australia",
+  "visa": [
+   "https://immi.homeaffairs.gov.au/visas/getting-a-visa/visa-listing/student-500"
+  ],
+  "costs": [
+   "https://www.studyaustralia.gov.au/en/plan-your-move/costs"
+  ],
+  "scholarships": [
+   {
+    "name": "Australia Awards",
+    "url": "https://www.dfat.gov.au/people-to-people/australia-awards"
+   }
+  ]
+ },
+ "US": {
+  "name": "United States",
+  "visa": [
+   "https://travel.state.gov/content/travel/en/us-visas/study/student-visa.html"
+  ],
+  "costs": [
+   "https://educationusa.state.gov/your-5-steps-us-study/research-your-options/costs"
+  ],
+  "scholarships": [
+   {
+    "name": "Fulbright Foreign Student Program",
+    "url": "https://foreign.fulbrightonline.org/"
+   }
+  ]
+ },
+ "NZ": {
+  "name": "New Zealand",
+  "visa": [
+   "https://www.immigration.govt.nz/visas/student-visa"
+  ],
+  "costs": [
+   "https://www.studyinnewzealand.govt.nz/how-to-apply/costs"
+  ],
+  "scholarships": [
+   {
+    "name": "New Zealand Scholarships",
+    "url": "https://www.mfat.govt.nz/en/aid-and-development/scholarships/"
+   }
+  ]
+ },
+ "DE": {
+  "name": "Germany",
+  "visa": [
+   "https://www.study-in-germany.de/en/plan-your-studies/requirements/visa/"
+  ],
+  "costs": [
+   "https://www.daad.de/en/study-and-research-in-germany/plan-your-studies/study-costs/"
+  ],
+  "scholarships": [
+   {
+    "name": "DAAD Scholarships",
+    "url": "https://www.daad.de/en/study-and-research-in-germany/scholarships/"
+   }
+  ]
+ },
+ "IE": {
+  "name": "Ireland",
+  "visa": [
+   "https://www.irishimmigration.ie/coming-to-study-in-ireland/"
+  ],
+  "costs": [
+   "https://www.educationinireland.com/en/study-in-ireland/fees-and-costs/"
+  ],
+  "scholarships": [
+   {
+    "name": "Government of Ireland International Education Scholarships",
+    "url": "https://hea.ie/policy/international/government-of-ireland-international-education-scholarship/"
+   }
+  ]
+ },
+ "FR": {
+  "name": "France",
+  "visa": [
+   "https://www.campusfrance.org/en/visa-long-stay-student"
+  ],
+  "costs": [
+   "https://www.campusfrance.org/en/tuition-fees-france"
+  ],
+  "scholarships": [
+   {
+    "name": "Eiffel Excellence Scholarship",
+    "url": "https://www.campusfrance.org/en/eiffel-scholarship-program"
+   }
+  ]
+ },
+ "NL": {
+  "name": "Netherlands",
+  "visa": [
+   "https://ind.nl/en/residence-permits/study/studying-at-an-institution-of-higher-education"
+  ],
+  "costs": [
+   "https://www.studyinholland.nl/finances/tuition-fees"
+  ],
+  "scholarships": [
+   {
+    "name": "Holland Scholarship",
+    "url": "https://www.studyinholland.nl/finances/holland-scholarship"
+   }
+  ]
+ },
+ "SG": {
+  "name": "Singapore",
+  "visa": [
+   "https://www.ica.gov.sg/enter-transit-depart/entering-singapore/student-s-pass"
+  ],
+  "costs": [],
+  "scholarships": [
+   {
+    "name": "Singapore International Graduate Award",
+    "url": "https://www.a-star.edu.sg/Scholarships/for-graduate-studies/singapore-international-graduate-award-singa"
+   }
+  ]
+ },
+ "SE": {
+  "name": "Sweden",
+  "visa": [
+   "https://www.migrationsverket.se/en/you-want-to-apply/study-or-do-research/studying.html"
+  ],
+  "costs": [
+   "https://studyinsweden.se/plan-your-studies/tuition-fees/"
+  ],
+  "scholarships": [
+   {
+    "name": "Swedish Institute Scholarships",
+    "url": "https://si.se/en/apply/scholarships/"
+   }
+  ]
+ },
+ "JP": {
+  "name": "JP",
+  "scholarships": [
+   {
+    "name": "MEXT Scholarship",
+    "url": "https://www.studyinjapan.go.jp/en/planning/about-scholarships/"
+   }
+  ]
+ },
+ "KR": {
+  "name": "KR",
+  "scholarships": [
+   {
+    "name": "Global Korea Scholarship",
+    "url": "https://www.studyinkorea.go.kr/en/sub/gks/allnew_invite.do"
+   }
+  ]
+ },
+ "CH": {
+  "name": "CH",
+  "scholarships": [
+   {
+    "name": "Swiss Government Excellence Scholarships",
+    "url": "https://www.sbfi.admin.ch/sbfi/en/home/education/scholarships-and-grants/swiss-government-excellence-scholarships.html"
+   }
+  ]
+ },
+ "NO": {
+  "name": "NO",
+  "scholarships": [
+   {
+    "name": "Norwegian Quota Scheme",
+    "url": "https://www.studyinnorway.no/scholarships"
+   }
+  ]
+ },
+ "DK": {
+  "name": "DK",
+  "scholarships": [
+   {
+    "name": "Danish Government Scholarships",
+    "url": "https://www.studyindenmark.dk/study-options/tuition-fees-scholarships/scholarships"
+   }
+  ]
+ },
+ "FI": {
+  "name": "FI",
+  "scholarships": [
+   {
+    "name": "Finnish Government Scholarships",
+    "url": "https://www.studyinfinland.fi/scholarships"
+   }
+  ]
+ },
+ "AT": {
+  "name": "AT",
+  "scholarships": [
+   {
+    "name": "OeAD Scholarships",
+    "url": "https://oead.at/en/to-austria/scholarships-and-grants"
+   }
+  ]
+ },
+ "BE": {
+  "name": "BE",
+  "scholarships": [
+   {
+    "name": "ARES Scholarships (French Community)",
+    "url": "https://www.ares-ac.be/en/"
+   }
+  ]
+ },
+ "IT": {
+  "name": "IT",
+  "scholarships": [
+   {
+    "name": "Invest Your Talent in Italy",
+    "url": "https://studyinitaly.esteri.it/en/scholarships"
+   }
+  ]
+ },
+ "ES": {
+  "name": "ES",
+  "scholarships": [
+   {
+    "name": "Study in Spain scholarships",
+    "url": "https://www.studyinspain.info/"
+   }
+  ]
+ },
+ "CN": {
+  "name": "CN",
+  "scholarships": [
+   {
+    "name": "Chinese Government Scholarship",
+    "url": "https://www.campuschina.org/"
+   }
+  ]
+ },
+ "TR": {
+  "name": "TR",
+  "scholarships": [
+   {
+    "name": "Turkiye Burslari",
+    "url": "https://www.turkiyeburslari.gov.tr/en"
+   }
+  ]
+ },
+ "IN": {
+  "name": "IN",
+  "scholarships": [
+   {
+    "name": "Study in India (SII) scholarships",
+    "url": "https://studyinindia.gov.in/"
+   }
+  ]
+ }
+}

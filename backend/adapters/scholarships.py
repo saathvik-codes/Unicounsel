@@ -37,7 +37,7 @@ def _page_for(site, checked):
         text = _text(label).lower()
         target = urllib.parse.urljoin(final, href.split("#")[0])
         u = urllib.parse.urlparse(target)
-        if u.scheme not in ("http", "https") or u.netloc.split(":")[0].split(".")[-2:] != base or re.search(r"\.(pdf|docx?)$", u.path.lower()):
+        if u.scheme not in ("http", "https") or u.netloc.split(":")[0].split(".")[-2:] != base or re.search(r"\.(pdf|docx?)$", u.path.lower()) or re.search(r"/(news|events?|blog|stories|innovation|press|media)/", u.path.lower()):
             continue
         score = (4 if re.search(r"scholarship", text + u.path.lower()) else 0) + (2 if re.search(r"bursar|funding|award|financial aid", text + u.path.lower()) else 0) + (1 if "international" in text + u.path.lower() else 0)
         if score >= 2:

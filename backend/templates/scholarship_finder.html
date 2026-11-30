@@ -2,80 +2,103 @@
 {% block title %}Scholarships - UniCounsel{% endblock %}
 
 {% block dashboard_content %}
-<div class="mx-auto max-w-5xl space-y-6">
+<div class="mx-auto max-w-5xl space-y-8" id="sf-root" data-default="{{ default_code or '' }}">
     <header>
         <h1 class="text-3xl font-bold md:text-4xl">Scholarships</h1>
-        <p class="mt-1 text-muted">Scholarships named in each university's own records. We do not show amounts, deadlines or odds unless the university publishes them, and the check below reads their pages live.</p>
+        <p class="mt-1 text-muted">Pick a country to see its official national programmes and every university we can reach there. For each university we read its own scholarship pages when you ask. Nothing is estimated.</p>
     </header>
 
     <form id="filters" class="sf-bar" role="search">
-        <label class="sf-field">Search<input id="q" type="search" placeholder="Scholarship or university" autocomplete="off"></label>
-        <label class="sf-field">Country<select id="country"><option value="">All countries</option></select></label>
-        <label class="sf-field">Type<select id="tag"><option value="">Any</option><option>Merit</option><option>Need based</option><option>International</option><option>Research</option><option>Postgraduate</option><option>Undergraduate</option></select></label>
-        <p id="count" class="sf-count" role="status"></p>
+        <label class="sf-field">Country<select id="country"><option value="">Choose a country</option></select></label>
+        <label class="sf-field sf-wide">Find a university<input id="q" type="search" placeholder="Name of a university" autocomplete="off"></label>
     </form>
 
-    <div id="list" class="space-y-3"><p class="py-10 text-center text-muted"><i class="fas fa-spinner fa-spin mr-2"></i>Loading scholarships...</p></div>
-    <p class="text-xs text-muted">Types are read from the scholarship's name, so a scholarship with a plain name has no type. Always confirm eligibility and dates with the university.</p>
+    <section id="national" hidden aria-labelledby="nat-h">
+        <h2 id="nat-h" class="mb-1 text-xl font-bold">National scholarship programmes</h2>
+        <p class="mb-3 text-sm text-muted">Run by the government, open to international students. The text under each name is read live from the programme's own page.</p>
+        <div id="nat-list" class="grid gap-3 sm:grid-cols-2"></div>
+    </section>
+
+    <section aria-labelledby="uni-h">
+        <div class="flex flex-wrap items-end justify-between gap-2"><h2 id="uni-h" class="text-xl font-bold">Universities</h2><p id="uni-count" class="text-sm text-muted" role="status"></p></div>
+        <div id="uni-list" class="mt-3 space-y-3"><div class="sf-card p-10 text-center text-muted"><i class="fas fa-earth-americas mb-2 text-3xl"></i><p>Choose a country, or search for a university by name.</p></div></div>
+        <p class="mt-3 text-center"><button type="button" class="btn-secondary" id="more" hidden>Show more</button></p>
+    </section>
+    <p class="text-xs text-muted">University lists come from OpenAlex, ranked by research output. Always confirm eligibility and dates with the university or programme.</p>
 </div>
 <style>
-    .sf-bar { display: grid; gap: .75rem 1rem; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); align-items: end; }
+    .sf-bar { display: grid; gap: .75rem 1rem; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); align-items: end; }
     .sf-field { font-size: .85rem; font-weight: 600; } .sf-field input, .sf-field select { display: block; width: 100%; margin-top: .25rem; }
-    .sf-count { margin: 0; font-size: .88rem; color: #64748b; }
     .sf-card { border: 1px solid var(--uc-line); border-radius: 12px; background: #fff; }
-    .sf-card > summary { list-style: none; cursor: pointer; display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: center; justify-content: space-between; padding: 1rem 1.25rem; }
-    .sf-card > summary::-webkit-details-marker { display: none; }
-    .sf-card[open] > summary { border-bottom: 1px solid var(--uc-line); }
-    .sf-name { font-family: var(--uc-display); font-weight: 600; font-size: 1.08rem; }
-    .sf-tag { display: inline-block; margin-right: .35rem; padding: .1rem .6rem; border-radius: 999px; font-size: .72rem; font-weight: 700; background: #e0f2f7; color: #155e75; }
-    .sf-uni { display: grid; gap: .5rem; padding: .9rem 1.25rem; border-bottom: 1px solid var(--uc-line); } .sf-uni:last-child { border-bottom: 0; }
-    .sf-live { margin-top: .4rem; font-size: .88rem; }
-    .sf-live li { padding: .35rem 0; border-top: 1px dashed var(--uc-line); }
+    .sf-prog { padding: 1rem 1.15rem; display: grid; gap: .35rem; align-content: start; }
+    .sf-prog b { font-family: var(--uc-display); font-size: 1.05rem; font-weight: 600; }
+    .sf-prog p { margin: 0; font-size: .88rem; color: #475569; }
+    .sf-uni { padding: 1rem 1.25rem; display: grid; gap: .6rem; }
+    .sf-live { font-size: .88rem; } .sf-live ul { margin: .3rem 0 0; padding: 0; list-style: none; } .sf-live li { padding: .4rem 0; border-top: 1px dashed var(--uc-line); }
+    .sf-tag { display: inline-block; margin-right: .3rem; padding: .05rem .55rem; border-radius: 999px; font-size: .7rem; font-weight: 700; background: #e0f2f7; color: #155e75; }
 </style>
 <script>
 (function () {
     const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-    const list = document.getElementById('list'), q = document.getElementById('q'), country = document.getElementById('country'), tag = document.getElementById('tag'), count = document.getElementById('count');
-    let all = [], shown = 25, timer;
+    const $ = (id) => document.getElementById(id);
+    let page = 1, timer;
 
-    async function load() {
+    async function countries() {
         try {
-            const res = await fetch('/api/scholarships?' + new URLSearchParams({ q: q.value, country: country.value }));
-            if (!res.ok) throw new Error('status ' + res.status);
-            const d = await res.json();
-            all = d.scholarships;
-            if (country.options.length === 1) d.countries.forEach((c) => country.add(new Option(c, c)));
-            shown = 25; render();
-        } catch (e) { list.innerHTML = '<p class="py-10 text-center text-muted">Could not load scholarships. Refresh to try again.</p>'; }
+            const d = await (await fetch('/api/countries')).json();
+            $('country').innerHTML += (d.countries || []).map((c) => `<option value="${c.code}">${esc(c.name)} (${c.universities})</option>`).join('');
+            const def = $('sf-root').dataset.default;
+            if (def) { $('country').value = def; pick(); }
+        } catch (e) { $('uni-list').innerHTML = '<div class="sf-card p-10 text-center text-muted">The country list could not be loaded. Refresh to try again.</div>'; }
     }
 
-    function render() {
-        const rows = all.filter((s) => !tag.value || s.tags.includes(tag.value));
-        count.textContent = `${rows.length.toLocaleString()} scholarship${rows.length === 1 ? '' : 's'}`;
-        if (!rows.length) { list.innerHTML = '<div class="sf-card p-10 text-center text-muted">Nothing matches. Try fewer filters.</div>'; return; }
-        list.innerHTML = rows.slice(0, shown).map((s, i) => `
-            <details class="sf-card"><summary><div><span class="sf-name">${esc(s.name)}</span><div class="mt-1">${s.tags.map((t) => `<span class="sf-tag">${esc(t)}</span>`).join('')}</div></div>
-                <span class="text-sm text-muted">${s.universities.length} universit${s.universities.length === 1 ? 'y' : 'ies'} <i class="fas fa-chevron-down ml-1"></i></span></summary>
-                ${s.universities.map((u) => `<div class="sf-uni"><div class="flex flex-wrap items-center justify-between gap-2"><div><b>${esc(u.name)}</b><span class="block text-sm text-muted">${esc(u.city || '')}${u.city ? ', ' : ''}${esc(u.country || '')}</span></div>
-                    <div class="flex flex-wrap gap-2"><a class="btn-secondary text-sm" href="/university/${esc(u.id)}/perks">University page</a><button type="button" class="btn-primary text-sm" data-check="${esc(u.id)}">Check their website</button></div></div><div class="sf-live" data-out="${esc(u.id)}" hidden></div></div>`).join('')}
-            </details>`).join('') + (rows.length > shown ? `<p class="pt-2 text-center"><button type="button" class="btn-secondary" id="more">Show more (${rows.length - shown} left)</button></p>` : '');
-        document.getElementById('more')?.addEventListener('click', () => { shown += 25; render(); });
+    async function national() {
+        const code = $('country').value, box = $('national');
+        if (!code) { box.hidden = true; return; }
+        $('nat-list').innerHTML = '<p class="text-muted"><i class="fas fa-spinner fa-spin mr-1"></i>Reading the official pages...</p>'; box.hidden = false;
+        try {
+            const d = await (await fetch('/api/scholarships/national?country=' + code)).json();
+            if (!d.programmes.length) { $('nat-list').innerHTML = `<div class="sf-card sf-prog"><p>We have no national programme pages set up for ${esc(d.country)} yet. The universities below may still list their own awards.</p></div>`; return; }
+            $('nat-list').innerHTML = d.programmes.map((p) => `<div class="sf-card sf-prog"><b>${esc(p.name)}</b>${p.summary ? `<p>${esc(p.summary)}</p>` : '<p>The page could not be read just now.</p>'}<a class="text-sm font-semibold" href="${esc(p.url)}" target="_blank" rel="noopener">Official page <i class="fas fa-arrow-up-right-from-square ml-1"></i></a></div>`).join('');
+        } catch (e) { $('nat-list').innerHTML = '<p class="text-muted">Could not read the programme pages.</p>'; }
     }
 
-    list.addEventListener('click', async (e) => {
+    async function universities(reset) {
+        if (reset) { page = 1; $('uni-list').innerHTML = ''; }
+        const code = $('country').value, q = $('q').value.trim();
+        if (!code && q.length < 3) { $('uni-count').textContent = ''; $('more').hidden = true; return; }
+        $('uni-count').textContent = 'Loading...';
+        try {
+            const d = await (await fetch('/api/scholarships/universities?' + new URLSearchParams({ country: code, q, page }))).json();
+            $('uni-count').textContent = `${d.total.toLocaleString()} universit${d.total === 1 ? 'y' : 'ies'}`;
+            if (!d.universities.length && page === 1) $('uni-list').innerHTML = '<div class="sf-card p-10 text-center text-muted">No university matches that.</div>';
+            $('uni-list').insertAdjacentHTML('beforeend', d.universities.map((u) => `<div class="sf-card sf-uni"><div class="flex flex-wrap items-center justify-between gap-2"><div><b>${esc(u.name)}</b><span class="block text-sm text-muted">${esc(u.city)}${u.city ? ', ' : ''}${esc(u.country)}</span></div>
+                <div class="flex flex-wrap gap-2"><a class="btn-secondary text-sm" href="/university/${esc(u.id)}">University page</a><button type="button" class="btn-primary text-sm" data-check="${esc(u.id)}">Find scholarships</button></div></div><div class="sf-live" data-out="${esc(u.id)}" hidden></div></div>`).join(''));
+            $('more').hidden = page * 20 >= d.total;
+        } catch (e) { $('uni-count').textContent = 'Could not load universities.'; }
+    }
+
+    function pick() { national(); universities(true); }
+
+    $('uni-list').addEventListener('click', async (e) => {
         const b = e.target.closest('[data-check]'); if (!b) return;
         const out = b.closest('.sf-uni').querySelector('[data-out]'); out.hidden = false; out.innerHTML = '<i class="fas fa-spinner fa-spin mr-1"></i>Reading their scholarship pages...'; b.disabled = true;
         try {
-            const r = await (await fetch('/api/scholarships/lookup?university_id=' + encodeURIComponent(b.dataset.check))).json();
-            if (r.found) out.innerHTML = `<p class="font-semibold">Listed on <a href="${esc(r.page)}" target="_blank" rel="noopener">their site</a> (checked ${esc(r.checked_at)}):</p><ul>${r.items.map((i) => `<li><a class="font-semibold" href="${esc(i.url)}" target="_blank" rel="noopener">${esc(i.name)}</a>${i.amount ? ` &middot; ${esc(i.currency || '')} ${Math.round(i.amount).toLocaleString()}` : ''}${i.deadline ? ` &middot; closes ${esc(i.deadline)}` : ''}${i.kind.length ? ` &middot; <span class="text-muted">${esc(i.kind.join(', '))}</span>` : ''}</li>`).join('')}</ul>`;
-            else out.innerHTML = `<p class="text-muted">${esc(r.note || 'Nothing found.')}</p>${r.website ? `<a class="font-semibold" href="${esc(r.website)}" target="_blank" rel="noopener">Open their website</a>` : ''}`;
+            const r = await (await fetch('/api/scholarships/lookup?uni_id=' + encodeURIComponent(b.dataset.check))).json();
+            let html = '';
+            if (r.on_file && r.on_file.length) html += `<p class="font-semibold">Named in our records</p><ul>${r.on_file.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>`;
+            if (r.found) html += `<p class="mt-2 font-semibold">Listed on <a href="${esc(r.page)}" target="_blank" rel="noopener">their site</a> (read ${esc(r.checked_at)})</p><ul>${r.items.map((i) => `<li><a class="font-semibold" href="${esc(i.url)}" target="_blank" rel="noopener">${esc(i.name)}</a>${i.amount ? ` &middot; ${esc(i.currency || '')} ${Math.round(i.amount).toLocaleString()}` : ''}${i.deadline ? ` &middot; closes ${esc(i.deadline)}` : ''}<div>${i.kind.map((k) => `<span class="sf-tag">${esc(k)}</span>`).join('')}</div></li>`).join('')}</ul>`;
+            else html += `<p class="mt-2 text-muted">${esc(r.note || 'Nothing found.')}</p>`;
+            if (r.website) html += `<p class="mt-2"><a class="font-semibold" href="${esc(r.website)}" target="_blank" rel="noopener">Open their website</a></p>`;
+            out.innerHTML = html;
         } catch (err) { out.textContent = 'Could not check right now.'; }
         b.disabled = false;
     });
-    q.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(load, 300); });
-    country.addEventListener('change', load); tag.addEventListener('change', render);
-    document.getElementById('filters').addEventListener('submit', (e) => e.preventDefault());
-    load();
+    $('more').addEventListener('click', () => { page += 1; universities(false); });
+    $('country').addEventListener('change', pick);
+    $('q').addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(() => universities(true), 350); });
+    $('filters').addEventListener('submit', (e) => e.preventDefault());
+    countries();
 })();
 </script>
 {% endblock %}
