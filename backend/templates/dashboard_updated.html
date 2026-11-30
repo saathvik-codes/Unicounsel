@@ -117,7 +117,8 @@
             <div class="grid gap-8 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
                 <section aria-labelledby="top-h" class="space-y-8">
                     <div>
-                    <h2 id="top-h" class="mb-3 text-xl font-bold">Your top matches</h2>
+                    <h2 id="top-h" class="text-xl font-bold">Your top matches</h2>
+                    <p id="top-sub" class="mb-3 mt-1 hidden text-sm text-muted"></p>
                     <div id="top-matches-container" class="divide-y divide-border rounded-xl border border-border bg-card">
                         <div class="py-12 text-center text-muted"><i class="fas fa-spinner fa-spin mb-3 text-3xl text-primary"></i><p>Loading your top matches...</p></div>
                     </div>
@@ -201,6 +202,10 @@
                 ? `${d.stats.matches.toLocaleString()} universities match your profile, ${d.stats.strong.toLocaleString()} of them strongly.`
                 : 'Finish the profile questions to see matches picked for you.';
 
+            const sub = document.getElementById('top-sub');
+            const wantedAll = d.coverage.missing.length > 0 && d.coverage.missing.length === (d.profile.countries || '').split(/[,;]/).filter((x) => x.trim()).length;
+            sub.textContent = wantedAll ? `None of these are in ${d.coverage.missing.join(' or ')}. They are the closest fits among universities where we hold fees and scholarships. Your countries are listed below.` : d.coverage.missing.length ? `Fees and scholarships are on file for ${d.coverage.countries.join(' and ')}. ${d.coverage.missing.join(', ')} appear below.` : '';
+            sub.classList.toggle('hidden', !sub.textContent);
             document.getElementById('dash-live').innerHTML = d.live_countries.map((c) => `
                 <div>
                     <h2 class="text-xl font-bold">Leading universities in ${esc(c.country)}</h2>
