@@ -64,7 +64,7 @@
                     ${facts.length ? `<dl class="facts">${facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>` : ''}
                 </div>
                 <div class="space-y-6">
-                    <div class="box" id="fee-box"><h2 class="mb-2 text-xl font-bold">Fees</h2>${c && (c.tuition || c.total) ? `<dl class="kv"><dt>Tuition a year</dt><dd>${money(c.tuition) || 'Not listed'}</dd><dt>Living costs a year</dt><dd>${money(c.living) || 'Not listed'}</dd><dt>Total a year</dt><dd><b>${money(c.total) || 'Not listed'}</b></dd></dl>` : '<p class="text-sm text-muted"><i class="fas fa-spinner fa-spin mr-1"></i>Checking the university\\'s own pages...</p>'}</div>
+                    <div class="box" id="fee-box"><h2 class="mb-2 text-xl font-bold">Fees</h2>${c && (c.tuition || c.total) ? `<dl class="kv"><dt>Tuition a year</dt><dd>${money(c.tuition) || 'Not listed'}</dd><dt>Living costs a year</dt><dd>${money(c.living) || 'Not listed'}</dd><dt>Total a year</dt><dd><b>${money(c.total) || 'Not listed'}</b></dd></dl>` : '<p class="text-sm text-muted"><i class="fas fa-spinner fa-spin mr-1"></i>Checking the university&#39;s own pages...</p>'}</div>
                     ${c ? `<div class="box"><h2 class="mb-2 text-xl font-bold">Getting in</h2><dl class="kv">${Object.entries(c.entry).filter(([, v]) => v).map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('') || '<dd>Not listed</dd>'}</dl></div>` : ''}
                     ${p.university.price_level ? `<div class="box"><h2 class="mb-2 text-xl font-bold">Cost of living</h2><p class="text-sm">Everyday costs in ${esc(p.university.country)} run at <b>${Math.round(p.university.price_level)}%</b> of US levels (World Bank).</p></div>` : ''}
                 </div>
