@@ -269,6 +269,11 @@ function setupEventListeners() {
         handleNextQuestion();
     });
     
+    // Back to the previous question
+    document.getElementById('backBtn').addEventListener('click', () => {
+        if (currentQuestionIndex > 0) loadQuestion(currentQuestionIndex - 1);
+    });
+
     // Skip button
     document.getElementById('skipBtn').addEventListener('click', () => {
         handleSkip();
@@ -320,6 +325,8 @@ function loadQuestion(index) {
     
     currentQuestionIndex = index;
     const question = questions[index];
+    const backBtn = document.getElementById('backBtn');
+    if (backBtn) backBtn.disabled = index === 0;
     
     // Update progress
     const progress = ((index + 1) / questions.length) * 100;

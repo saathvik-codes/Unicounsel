@@ -263,7 +263,12 @@ def api_university(uni_id):
 
 @app.context_processor
 def inject_site_counts():
-    return {'site_counts': site_counts()}
+    counts = dict(site_counts())
+    try:
+        counts['searchable'] = len(uni_store.get_all_universities())
+    except Exception:
+        counts['searchable'] = 0
+    return {'site_counts': counts}
 
 
 @app.route('/')
@@ -1038,6 +1043,9 @@ def get_matches():
                     FROM universities u
                     JOIN university_matches m ON u.id = m.university_id
                     WHERE m.user_id = ?
+                      AND m.id = (SELECT m2.id FROM university_matches m2 JOIN universities u2 ON u2.id = m2.university_id
+                                  WHERE m2.user_id = m.user_id AND u2.university_name = u.university_name
+                                  ORDER BY m2.match_score DESC, m2.id LIMIT 1)
                 '''
                 params = [user_id]
                 
@@ -1207,10 +1215,10 @@ def get_dashboard_stats():
             
             if count_result and count_result[0] > 0:
                 # Get stats from database
-                cursor.execute("SELECT COUNT(*) as total FROM university_matches WHERE user_id = ?", (user_id,))
+                cursor.execute("SELECT COUNT(DISTINCT u.university_name) FROM university_matches m JOIN universities u ON u.id = m.university_id WHERE m.user_id = ?", (user_id,))
                 total_matches = cursor.fetchone()[0]
                 
-                cursor.execute("SELECT COUNT(*) FROM university_matches WHERE user_id = ? AND match_score >= 80", (user_id,))
+                cursor.execute("SELECT COUNT(DISTINCT u.university_name) FROM university_matches m JOIN universities u ON u.id = m.university_id WHERE m.user_id = ? AND m.match_score >= 80", (user_id,))
                 top_matches = cursor.fetchone()[0]
                 
                 # Count favorites from user_favorites table
@@ -1227,10 +1235,16 @@ def get_dashboard_stats():
                     JOIN university_matches m ON u.id = m.university_id
                     WHERE m.user_id = ?
                     ORDER BY m.match_score DESC
-                    LIMIT 5
+                    LIMIT 60
                 ''', (user_id,))
-                top_5_rows = cursor.fetchall()
-                top_5 = [dict(row) for row in top_5_rows]
+                seen, top_5 = set(), []
+                for row in cursor.fetchall():
+                    row = dict(row)
+                    key = (row.get('university_name') or '').strip().lower()
+                    if key and key not in seen:
+                        seen.add(key); top_5.append(row)
+                    if len(top_5) == 5:
+                        break
                 
                 cursor.close()
                 conn.close()

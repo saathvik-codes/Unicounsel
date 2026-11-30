@@ -19,7 +19,7 @@
             <h2>Find the university that fits you</h2>
             <ul class="aside-points">
                 <li><i class="fas fa-bullseye"></i><span>Matched on your grades, budget and goals</span></li>
-                <li><i class="fas fa-globe"></i><span>{{ '{:,}'.format(site_counts.universities) }} universities across {{ site_counts.countries }} countries</span></li>
+                <li><i class="fas fa-globe"></i><span>Fees, scholarships and match scores for {{ '{:,}'.format(site_counts.searchable) }} universities, plus {{ '{:,}'.format(site_counts.universities) }} worldwide in the explorer</span></li>
                 <li><i class="fas fa-clock"></i><span>About three minutes, and you can change answers later</span></li>
             </ul>
         </div>
@@ -106,6 +106,10 @@
 
             <!-- Controls -->
             <div class="controls">
+                <button class="btn-secondary" id="backBtn" type="button" disabled>
+                    <i class="fas fa-arrow-left"></i>
+                    Back
+                </button>
                 <button class="btn-secondary" id="skipBtn" style="display: none">
                     <i class="fas fa-forward"></i>
                     Skip

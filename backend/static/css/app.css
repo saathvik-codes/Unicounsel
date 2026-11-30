@@ -71,3 +71,10 @@ html body .text-gray-300, html body .text-gray-200 { color: var(--uc-muted); }
 .border-primary { border-color: var(--uc-accent); }
 .bg-card, .bg-secondary { background-color: var(--uc-surface); }
 .text-foreground { color: var(--uc-ink); } .text-muted-foreground { color: var(--uc-muted); }
+
+/* Dashboard sidebar: one-line items, even icon column, slim scrollbar */
+#sidebar { scrollbar-width: thin; scrollbar-color: #cbd5e1 transparent; }
+#sidebar > .p-6 { padding: 1.25rem 1rem; }
+#sidebar nav a { padding: .6rem .75rem; gap: .25rem; font-size: .93rem; white-space: nowrap; }
+#sidebar nav a i { width: 1.4rem; text-align: center; margin-right: .6rem; flex: none; }
+#sidebar nav a[aria-current="page"], #sidebar nav a.active { background: rgba(14,116,144,.12); color: #0e7490; font-weight: 600; }
