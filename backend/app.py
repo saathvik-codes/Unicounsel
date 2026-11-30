@@ -342,6 +342,8 @@ def login():
 
 @app.route('/signup', methods=['GET', 'POST'])
 def signup():
+    if request.method == 'GET' and 'user_id' in session:
+        return redirect(url_for('dashboard'))
     if request.method == 'POST':
         email = request.form.get('email', '').strip()
         password = request.form.get('password', '')
@@ -1430,8 +1432,8 @@ def safety_score():
 @app.route('/ai-mentor')
 @login_required
 def ai_mentor():
-    user = get_user_by_id(session['user_id'])
-    return render_template('ai_mentor.html', user=user)
+    # There is no AI Mentor screen yet, so send people to the dashboard instead of an error page
+    return redirect(url_for('dashboard'))
 
 @app.route('/interview-trainer')
 @login_required
