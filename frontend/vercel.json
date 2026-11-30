@@ -1,3 +1,5 @@
 {
-  "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }]
+  "redirects": [
+    { "source": "/(.*)", "destination": "https://unicounsel-flask.vercel.app/$1", "permanent": false }
+  ]
 }
