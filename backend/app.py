@@ -10,6 +10,7 @@ from werkzeug.security import generate_password_hash, check_password_hash
 from dotenv import load_dotenv
 import os
 import json
+import time
 import re
 from datetime import datetime, timedelta
 from functools import wraps
@@ -17,6 +18,7 @@ from pathlib import Path
 from authlib.integrations.flask_client import OAuth
 from db_config import get_db_connection, create_database, create_tables
 import matcher
+from adapters import fees, media, places
 from university_store import uni_store
 import live_data
 
@@ -1085,7 +1087,21 @@ def visa_probability():
 @login_required
 def location_explorer():
     user = get_user_by_id(session['user_id'])
-    return render_template('location_explorer.html', user=user)
+    ensure_matches(session['user_id'])
+    picks, seen = [], set()
+    conn = get_db_connection()
+    try:
+        cur = conn.cursor()
+        cur.execute("""SELECT u.university_name, u.latitude, u.longitude FROM university_matches m JOIN universities u ON u.id = m.university_id
+                       WHERE m.user_id = ? AND u.latitude IS NOT NULL AND u.longitude IS NOT NULL ORDER BY m.match_score DESC LIMIT 60""", (session['user_id'],))
+        for r in cur.fetchall():
+            name = (r[0] or '').strip()
+            if name and name.lower() not in seen and len(picks) < 8:
+                seen.add(name.lower())
+                picks.append({'name': name, 'lat': r[1], 'lon': r[2]})
+    finally:
+        conn.close()
+    return render_template('location_explorer.html', user=user, picks=picks)
 
 @app.route('/map-explorer')
 @login_required
@@ -1106,18 +1122,6 @@ def universities_explorer():
 def scholarships():
     user = get_user_by_id(session['user_id'])
     return render_template('scholarship_finder.html', user=user)
-
-@app.route('/accommodation')
-@login_required
-def accommodation():
-    user = get_user_by_id(session['user_id'])
-    return render_template('accommodation_finder.html', user=user)
-
-@app.route('/resume-builder')
-@login_required
-def resume_builder():
-    user = get_user_by_id(session['user_id'])
-    return render_template('resume_builder.html', user=user)
 
 @app.route('/profile')
 @login_required
@@ -1557,258 +1561,149 @@ def calculate_visa_probability():
 
 # ============ Resume Builder ============
 
-@app.route('/api/resume/templates', methods=['GET'])
-@login_required
-def get_resume_templates():
-    """Get available resume templates"""
-    templates = [
-        {
-            'id': 1,
-            'name': 'Modern Professional',
-            'description': 'Clean, ATS-friendly design perfect for tech and corporate roles',
-            'preview': '/static/images/resume-modern.png',
-            'color_scheme': 'blue'
-        },
-        {
-            'id': 2,
-            'name': 'Creative Designer',
-            'description': 'Eye-catching layout ideal for creative industries',
-            'preview': '/static/images/resume-creative.png',
-            'color_scheme': 'purple'
-        },
-        {
-            'id': 3,
-            'name': 'Academic Scholar',
-            'description': 'Traditional format suited for academic and research positions',
-            'preview': '/static/images/resume-academic.png',
-            'color_scheme': 'green'
-        },
-        {
-            'id': 4,
-            'name': 'Minimalist',
-            'description': 'Simple and elegant design that highlights your achievements',
-            'preview': '/static/images/resume-minimal.png',
-            'color_scheme': 'gray'
-        }
-    ]
-    return jsonify({'templates': templates})
+# ==================== Places near a campus (OpenStreetMap) ====================
+_places_cache = {}
 
-@app.route('/api/resume/save', methods=['POST'])
+
+@app.route('/api/places')
 @login_required
-def save_resume():
-    """Save user resume"""
-    user_id = session['user_id']
-    data = request.get_json()
-    
-    template_id = data.get('template_id')
-    resume_data = data.get('resume_data')
-    resume_title = data.get('resume_title', 'My Resume')
-    
-    conn = get_db_connection()
-    if not conn:
-        return jsonify({'error': 'Database error'}), 500
-    
+def api_places():
+    """Real places around a point: ?lat=..&lon=..&radius=1200&categories=restaurants,cafes,transport,health"""
     try:
-        cursor = conn.cursor()
-        cursor.execute('''
-            INSERT INTO user_resumes (user_id, template_id, resume_data, resume_title)
-            VALUES (?, ?, ?, ?)
-        ''', (user_id, template_id, json.dumps(resume_data), resume_title))
+        lat, lon = float(request.args['lat']), float(request.args['lon'])
+    except (KeyError, ValueError):
+        return jsonify({'error': 'Choose a university first'}), 400
+    cats = [c for c in (request.args.get('categories') or '').split(',') if c] or None
+    key = (round(lat, 3), round(lon, 3), request.args.get('radius', '1200'), tuple(sorted(cats or [])))
+    hit = _places_cache.get(key)
+    if hit and time.time() - hit[0] < 6 * 3600:
+        return jsonify(hit[1])
+    try:
+        data = places.nearby(lat, lon, request.args.get('radius', 1200, type=int), cats)
+    except Exception as exc:
+        return jsonify({'error': str(exc)}), 503
+    _places_cache[key] = (time.time(), data)
+    return jsonify(data)
+
+
+# ==================== Fees, looked up where universities publish them ====================
+@app.route('/api/fees/lookup')
+@login_required
+def api_fee_lookup():
+    """?uni_id=I185261750 (an OpenAlex id). Answers are stored for two weeks so a university's website is not hit twice."""
+    uni_id = (request.args.get('uni_id') or '').strip()
+    if not re.fullmatch(r'I\d{3,12}', uni_id):
+        return jsonify({'error': 'Unknown university'}), 400
+    conn = get_db_connection()
+    try:
+        cur = conn.cursor()
+        cur.execute("CREATE TABLE IF NOT EXISTS fee_lookups (university_ref VARCHAR(32) PRIMARY KEY, payload TEXT, fetched_at VARCHAR(32))")
+        cur.execute("SELECT payload, fetched_at FROM fee_lookups WHERE university_ref = ?", (uni_id,))
+        row = cur.fetchone()
+        if row and (datetime.utcnow() - datetime.strptime(row[1], '%Y-%m-%d %H:%M:%S')).days < 14:
+            return jsonify(json.loads(row[0]))
+        uni = live_data.university(uni_id)
+        if not uni:
+            return jsonify({'error': 'Unknown university'}), 404
+        result = fees.lookup(uni.get('name'), uni.get('country_code'), uni.get('website'))
+        result['checked_at'] = datetime.utcnow().strftime('%Y-%m-%d')
+        result['website'] = uni.get('website') or ''
+        cur.execute("INSERT OR REPLACE INTO fee_lookups (university_ref, payload, fetched_at) VALUES (?, ?, ?)", (uni_id, json.dumps(result), datetime.utcnow().strftime('%Y-%m-%d %H:%M:%S')))
         conn.commit()
-        resume_id = cursor.lastrowid
-        cursor.close()
+        return jsonify(result)
+    finally:
         conn.close()
-        
-        return jsonify({'success': True, 'resume_id': resume_id})
-    except Exception as e:
-        if conn:
-            conn.close()
-        return jsonify({'error': str(e)}), 500
 
-@app.route('/api/resume/list', methods=['GET'])
-@login_required
-def list_resumes():
-    """List user's saved resumes"""
-    user_id = session['user_id']
-    
-    conn = get_db_connection()
-    if not conn:
-        return jsonify({'resumes': []})
-    
+
+
+# ==================== A university's own pages: overview, photos, perks ====================
+_uni_cache = {}
+
+
+def _cached(key, fetch, ttl=24 * 3600):
+    hit = _uni_cache.get(key)
+    if hit and time.time() - hit[0] < ttl:
+        return hit[1]
     try:
-        cursor = conn.cursor()
-        cursor.execute('''
-            SELECT id, template_id, resume_title, created_at, updated_at
-            FROM user_resumes
-            WHERE user_id = ?
-            ORDER BY updated_at DESC
-        ''', (user_id,))
-        rows = cursor.fetchall()
-        resumes = [dict(row) for row in rows]
-        cursor.close()
-        conn.close()
-        
-        return jsonify({'resumes': resumes})
-    except Exception as e:
-        if conn:
-            conn.close()
-        return jsonify({'resumes': [], 'error': str(e)})
+        value = fetch()
+    except Exception as exc:
+        print(f"{key} failed: {exc}")
+        return hit[1] if hit else None
+    _uni_cache[key] = (time.time(), value)
+    return value
 
-# ============ Location Explorer ============
 
-@app.route('/api/nearby-places', methods=['GET'])
-@login_required
-def get_nearby_places():
-    """Get nearby places for a university"""
-    university_id = request.args.get('university_id', '')
-    place_type = request.args.get('type', 'all')  # restaurants, jobs, tourist, accommodation, transport
-    
-    # Get university coordinates
+def _find_university(uid):
+    """Either an OpenAlex id (live, any country) or an id from the table that holds fees and scholarships."""
+    if re.fullmatch(r'I\d{3,12}', uid):
+        u = live_data.university(uid)
+        if not u:
+            return None
+        return {'id': uid, 'live': True, 'name': u.get('name'), 'city': u.get('city') or '', 'country': u.get('country') or '', 'country_code': u.get('country_code'),
+                'website': u.get('website') or '', 'lat': u.get('lat'), 'lon': u.get('lon'), 'papers': u.get('papers'), 'price_level': live_data.price_level(u.get('country_code')), 'record': None}
     conn = get_db_connection()
-    university = None
-    
-    if conn:
-        cursor = conn.cursor()
-        cursor.execute('SELECT * FROM universities WHERE university_id = ?', (str(university_id),))
-        uni_row = cursor.fetchone()
-        if uni_row:
-            university = dict(uni_row)
-        cursor.close()
+    try:
+        cur = conn.cursor()
+        cur.execute("SELECT * FROM universities WHERE university_id = ? LIMIT 1", (uid,))
+        row = cur.fetchone()
+    finally:
         conn.close()
-    
-    if not university:
-        # Try the university store
-        all_unis = uni_store.get_all_universities()
-        for u in all_unis:
-            if u.get('university_id') == str(university_id):
-                university = u
-                break
-    
-    if not university:
-        return jsonify({'places': [], 'error': 'University not found'}), 404
-    
-    # Simulate nearby places data (in production, use Google Places API or similar)
-    places = []
-    
-    # Restaurants
-    if place_type in ['all', 'restaurants']:
-        places.extend([
-            {'name': 'International Cuisine Hub', 'type': 'restaurant', 'distance': '0.5 km', 'rating': 4.5, 'icon': 'fas fa-utensils'},
-            {'name': 'Local Food Market', 'type': 'restaurant', 'distance': '0.8 km', 'rating': 4.3, 'icon': 'fas fa-utensils'},
-            {'name': 'Budget-Friendly Cafe', 'type': 'restaurant', 'distance': '0.3 km', 'rating': 4.2, 'icon': 'fas fa-coffee'},
-            {'name': 'Fine Dining Restaurant', 'type': 'restaurant', 'distance': '1.2 km', 'rating': 4.7, 'icon': 'fas fa-utensils'},
-        ])
-    
-    # Part-time Job Spots
-    if place_type in ['all', 'jobs']:
-        places.extend([
-            {'name': 'Shopping Mall - Jobs Available', 'type': 'jobs', 'distance': '0.6 km', 'rating': 4.0, 'icon': 'fas fa-briefcase', 'details': '100+ job openings'},
-            {'name': 'Student Placement Office', 'type': 'jobs', 'distance': '0.2 km', 'rating': 4.8, 'icon': 'fas fa-briefcase'},
-            {'name': 'Tech Startup Hub', 'type': 'jobs', 'distance': '1.5 km', 'rating': 4.6, 'icon': 'fas fa-code'},
-            {'name': 'Retail Centers', 'type': 'jobs', 'distance': '0.9 km', 'rating': 3.9, 'icon': 'fas fa-store'},
-        ])
-    
-    # Accommodation
-    if place_type in ['all', 'accommodation']:
-        places.extend([
-            {'name': 'University Hostel', 'type': 'accommodation', 'distance': '0.1 km', 'rating': 4.2, 'icon': 'fas fa-building', 'price': '$150-200/month'},
-            {'name': 'Private Student Housing', 'type': 'accommodation', 'distance': '0.7 km', 'rating': 4.4, 'icon': 'fas fa-home', 'price': '$200-350/month'},
-            {'name': 'Apartment Rentals', 'type': 'accommodation', 'distance': '1.1 km', 'rating': 4.1, 'icon': 'fas fa-door-open', 'price': '$250-450/month'},
-            {'name': 'Shared Student Flats', 'type': 'accommodation', 'distance': '0.5 km', 'rating': 4.3, 'icon': 'fas fa-users', 'price': '$180-280/month'},
-        ])
-    
-    # Tourist Attractions
-    if place_type in ['all', 'tourist']:
-        places.extend([
-            {'name': 'Historical Museum', 'type': 'tourist', 'distance': '2.0 km', 'rating': 4.6, 'icon': 'fas fa-landmark'},
-            {'name': 'City Park', 'type': 'tourist', 'distance': '1.2 km', 'rating': 4.5, 'icon': 'fas fa-tree'},
-            {'name': 'Cultural Center', 'type': 'tourist', 'distance': '1.8 km', 'rating': 4.4, 'icon': 'fas fa-theater-masks'},
-            {'name': 'Shopping District', 'type': 'tourist', 'distance': '0.8 km', 'rating': 4.3, 'icon': 'fas fa-shopping-bags'},
-        ])
-    
-    # Transportation
-    if place_type in ['all', 'transport']:
-        places.extend([
-            {'name': 'Bus Station', 'type': 'transport', 'distance': '0.4 km', 'rating': 4.0, 'icon': 'fas fa-bus'},
-            {'name': 'Metro Station', 'type': 'transport', 'distance': '0.9 km', 'rating': 4.5, 'icon': 'fas fa-train'},
-            {'name': 'Taxi Stand', 'type': 'transport', 'distance': '0.3 km', 'rating': 3.8, 'icon': 'fas fa-taxi'},
-            {'name': 'Bike Rental', 'type': 'transport', 'distance': '0.6 km', 'rating': 4.2, 'icon': 'fas fa-bicycle'},
-        ])
-    
-    return jsonify({
-        'university': {
-            'name': university.get('university_name'),
-            'city': university.get('city'),
-            'country': university.get('country'),
-            'lat': university.get('latitude') or 40.7128,
-            'lng': university.get('longitude') or -74.0060
-        },
-        'places': places
-    })
+    if not row:
+        return None
+    r = dict(row)
+    return {'id': uid, 'live': False, 'name': r.get('university_name'), 'city': r.get('city') or '', 'country': r.get('country') or '', 'country_code': None,
+            'website': r.get('official_website') or '', 'lat': r.get('latitude'), 'lon': r.get('longitude'), 'record': r}
 
-@app.route('/api/accommodation-comparison', methods=['GET'])
+
+@app.route('/university/<uid>')
+@app.route('/university/<uid>/<tab>')
 @login_required
-def get_accommodation_comparison():
-    """Compare accommodation options near universities"""
-    user_id = session['user_id']
-    university_ids = request.args.getlist('university_ids')
-    
-    if not university_ids:
-        return jsonify({'comparison': []})
-    
-    comparisons = []
-    conn = get_db_connection()
-    
-    for uni_id in university_ids:
-        university = None
-        
-        if conn:
-            cursor = conn.cursor()
-            cursor.execute('SELECT * FROM universities WHERE university_id = ?', (str(uni_id),))
-            uni_row = cursor.fetchone()
-            if uni_row:
-                university = dict(uni_row)
-            cursor.close()
-        
-        if not university:
-            all_unis = uni_store.get_all_universities()
-            for u in all_unis:
-                if u.get('university_id') == str(uni_id):
-                    university = u
-                    break
-        
-        if university:
-            comparisons.append({
-                'id': university.get('university_id'),
-                'name': university.get('university_name'),
-                'city': university.get('city'),
-                'country': university.get('country'),
-                'accommodations': [
-                    {'name': 'University Hostel', 'type': 'Hostel', 'price': 150, 'distance': '0.1 km', 'rating': 4.2, 'capacity': 'Shared'},
-                    {'name': 'Private Housing', 'type': 'Private', 'price': 300, 'distance': '0.7 km', 'rating': 4.4, 'capacity': 'Private'},
-                    {'name': 'Shared Flat', 'type': 'Shared', 'price': 220, 'distance': '0.5 km', 'rating': 4.3, 'capacity': 'Shared'},
-                    {'name': 'Apartment', 'type': 'Apartment', 'price': 400, 'distance': '1.1 km', 'rating': 4.1, 'capacity': 'Private'},
-                ]
-            })
-    
-    if conn:
-        conn.close()
-    
-    # Calculate statistics
-    all_prices = []
-    for comp in comparisons:
-        all_prices.extend([a['price'] for a in comp['accommodations']])
-    
-    stats = {
-        'min_price': min(all_prices) if all_prices else 0,
-        'max_price': max(all_prices) if all_prices else 0,
-        'avg_price': sum(all_prices) / len(all_prices) if all_prices else 0
-    }
-    
-    return jsonify({'comparison': comparisons, 'stats': stats})
+def university_page(uid, tab='overview'):
+    if tab not in ('overview', 'gallery', 'perks', 'nearby'):
+        return redirect(url_for('university_page', uid=uid))
+    uni = _find_university(uid)
+    if not uni:
+        flash('We could not find that university', 'error')
+        return redirect(url_for('dashboard'))
+    user = get_user_by_id(session['user_id'])
+    return render_template('university_detail.html', user=user, uni=uni, tab=tab)
 
 
-# ==================== JOB MARKET & CAREER ==================== 
+@app.route('/api/university/<uid>/profile')
+@login_required
+def api_university_profile(uid):
+    uni = _find_university(uid)
+    if not uni:
+        return jsonify({'error': 'Unknown university'}), 404
+    wiki = _cached(f'wiki|{uni["name"]}', lambda: media.wikipedia(uni['name']))
+    facts = _cached(f'facts|{(wiki or {}).get("wikidata")}', lambda: media.facts((wiki or {}).get('wikidata'))) if wiki else {}
+    r = uni.pop('record', None)
+    perks, costs = [], None
+    if r:
+        for label, key, icon in (('International student services', 'intl_services', 'fa-globe'), ('Accommodation', 'accommodation', 'fa-bed'), ('Airport pickup', 'airport_pickup', 'fa-plane-arrival'),
+                                 ('Before you arrive', 'pre_arrival', 'fa-suitcase-rolling'), ('Scholarships', 'scholarships', 'fa-award')):
+            if str(r.get(key) or '').strip():
+                perks.append({'label': label, 'icon': icon, 'text': str(r.get(key)).strip()})
+        costs = {'tuition': parse_cost_str(r.get('tuition_fee_annual')), 'living': parse_cost_str(r.get('living_cost_annual')), 'total': parse_cost_str(r.get('total_estimated_cost')),
+                 'entry': {'Minimum grades': r.get('cgpa'), 'English': r.get('ielts'), 'SAT / GRE / GMAT': r.get('sat_gre_gmat'), 'Admission requirements': r.get('admission_req'),
+                           'Intake deadline': r.get('deadline_sem1'), 'Academic calendar': r.get('academic_calendar'), 'Documents': r.get('documents_required')},
+                 'about': {'Campus': r.get('campus_type'), 'Teaching language': r.get('medium'), 'Established': r.get('established')}}
+    return jsonify({'university': uni, 'wikipedia': wiki, 'facts': facts, 'perks': perks, 'costs': costs})
+
+
+@app.route('/api/university/<uid>/gallery')
+@login_required
+def api_university_gallery(uid):
+    uni = _find_university(uid)
+    if not uni:
+        return jsonify({'error': 'Unknown university'}), 404
+    photos = _cached(f'gallery|{uni["name"]}', lambda: media.gallery(uni['name']), 7 * 24 * 3600)
+    if photos is None:
+        return jsonify({'photos': [], 'error': 'The photo library did not answer. Try again in a minute.'}), 503
+    return jsonify({'photos': photos, 'source': 'Wikimedia Commons'})
+
+
+
 @app.route('/api/profile/stats', methods=['GET'])
 @login_required
 def get_profile_stats():

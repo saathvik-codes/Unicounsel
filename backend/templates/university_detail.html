@@ -1,0 +1,126 @@
+{% extends "dashboard_updated.html" %}
+{% block title %}{{ uni.name }} - UniCounsel{% endblock %}
+
+{% block dashboard_content %}
+<div class="mx-auto max-w-6xl space-y-6" id="uni-root" data-uid="{{ uni.id }}" data-tab="{{ tab }}" data-lat="{{ uni.lat or '' }}" data-lon="{{ uni.lon or '' }}" data-name="{{ uni.name }}">
+    <a href="javascript:history.back()" class="text-sm font-semibold text-primary"><i class="fas fa-arrow-left mr-1"></i>Back</a>
+    <header class="flex flex-wrap items-end justify-between gap-4">
+        <div>
+            <h1 class="text-3xl font-bold md:text-4xl">{{ uni.name }}</h1>
+            <p class="mt-1 text-muted"><i class="fas fa-location-dot mr-1.5"></i>{{ uni.city }}{% if uni.city and uni.country %}, {% endif %}{{ uni.country }}</p>
+        </div>
+        {% if uni.website %}<a class="btn-primary text-sm" href="{{ uni.website }}" target="_blank" rel="noopener">Visit website <i class="fas fa-arrow-up-right-from-square ml-2"></i></a>{% endif %}
+    </header>
+
+    <nav class="uni-tabs" aria-label="University sections">
+        {% for key, label in [('overview', 'Overview'), ('gallery', 'Photos'), ('perks', 'Perks and services'), ('nearby', 'Around campus')] %}
+        <a href="{{ url_for('university_page', uid=uni.id, tab=key) }}" {% if tab == key %}aria-current="page"{% endif %}>{{ label }}</a>
+        {% endfor %}
+    </nav>
+
+    <section id="uni-body" aria-live="polite"><p class="py-10 text-center text-muted"><i class="fas fa-spinner fa-spin mr-2"></i>Loading...</p></section>
+
+    {% if tab == 'nearby' %}{% include '_places_panel.html' %}{% endif %}
+</div>
+<div id="lightbox" class="lb" hidden role="dialog" aria-modal="true" aria-label="Photo">
+    <button type="button" class="lb-x" aria-label="Close">&times;</button>
+    <figure><img alt=""><figcaption></figcaption></figure>
+</div>
+<style>
+    .uni-tabs { display: flex; flex-wrap: wrap; gap: .25rem; border-bottom: 1px solid var(--uc-line); }
+    .uni-tabs a { padding: .65rem 1rem; font-weight: 700; font-size: .93rem; color: #475569; text-decoration: none; border-bottom: 3px solid transparent; margin-bottom: -1px; }
+    .uni-tabs a:hover { color: var(--uc-ink); }
+    .uni-tabs a[aria-current="page"] { color: var(--uc-accent-dark); border-bottom-color: var(--uc-accent); }
+    .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: 1rem 2rem; }
+    .facts dt { font-size: .8rem; color: #64748b; } .facts dd { margin: .1rem 0 0; font-family: var(--uc-display); font-size: 1.5rem; font-weight: 600; }
+    .two { display: grid; gap: 1.5rem; } @media (min-width: 900px) { .two { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); } }
+    .box { border: 1px solid var(--uc-line); border-radius: 12px; background: #fff; padding: 1.25rem; }
+    .grid-ph { display: grid; gap: .75rem; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); }
+    .grid-ph button { padding: 0; border: 0; background: #e2e8f0; border-radius: 12px; overflow: hidden; cursor: zoom-in; aspect-ratio: 4 / 3; min-height: 0; }
+    .grid-ph img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .25s; } .grid-ph button:hover img { transform: scale(1.04); }
+    .perk { display: grid; grid-template-columns: 2.4rem 1fr; gap: .9rem; padding: 1rem 0; border-bottom: 1px solid var(--uc-line); } .perk:last-child { border-bottom: 0; }
+    .perk i { display: grid; place-items: center; width: 2.4rem; height: 2.4rem; border-radius: 10px; background: #e0f2f7; color: #0e7490; }
+    .kv { display: grid; grid-template-columns: minmax(7rem, 11rem) 1fr; gap: .4rem 1rem; font-size: .92rem; } .kv dt { color: #64748b; } .kv dd { margin: 0; }
+    .lb { position: fixed; inset: 0; z-index: 80; background: rgba(15,23,42,.88); display: grid; place-items: center; padding: 1rem; } .lb[hidden] { display: none; }
+    .lb figure { margin: 0; max-width: min(96vw, 70rem); } .lb img { max-height: 80vh; max-width: 100%; border-radius: 10px; margin: auto; display: block; background: #fff; } .lb figcaption { color: #e2e8f0; font-size: .85rem; margin-top: .6rem; text-align: center; }
+    .lb-x { position: absolute; top: 1rem; right: 1.25rem; background: transparent; border: 0; color: #fff; font-size: 2.2rem; line-height: 1; cursor: pointer; min-height: 0; }
+</style>
+<script>
+(function () {
+    const root = document.getElementById('uni-root'), body = document.getElementById('uni-body');
+    const uid = root.dataset.uid, tab = root.dataset.tab;
+    const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const money = (n, cur) => n ? (cur === 'USD' || !cur ? '$' : cur + ' ') + Math.round(n).toLocaleString() : null;
+
+    async function overview(p) {
+        const w = p.wikipedia, f = p.facts || {}, c = p.costs;
+        const facts = [['Founded', f.founded], ['Students', f.students && f.students.toLocaleString()], ['Staff', f.staff && f.staff.toLocaleString()], ['Motto', f.motto], ['Research papers', p.university.papers && p.university.papers.toLocaleString()]].filter((x) => x[1]);
+        body.innerHTML = `
+            <div class="two">
+                <div class="space-y-6">
+                    ${w && w.image ? `<img src="${esc(w.image)}" alt="${esc(p.university.name)}" class="max-h-96 w-full rounded-xl border border-border object-cover" loading="lazy">` : ''}
+                    <div class="box"><h2 class="mb-2 text-xl font-bold">About</h2><p class="text-[0.97rem] leading-relaxed">${w && w.extract ? esc(w.extract) : 'No description was found for this university.'}</p>
+                        ${w && w.url ? `<p class="mt-2 text-xs text-muted">From <a href="${esc(w.url)}" target="_blank" rel="noopener">Wikipedia</a>, available under CC BY-SA.</p>` : ''}</div>
+                    ${facts.length ? `<dl class="facts">${facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>` : ''}
+                </div>
+                <div class="space-y-6">
+                    <div class="box" id="fee-box"><h2 class="mb-2 text-xl font-bold">Fees</h2>${c && (c.tuition || c.total) ? `<dl class="kv"><dt>Tuition a year</dt><dd>${money(c.tuition) || 'Not listed'}</dd><dt>Living costs a year</dt><dd>${money(c.living) || 'Not listed'}</dd><dt>Total a year</dt><dd><b>${money(c.total) || 'Not listed'}</b></dd></dl>` : '<p class="text-sm text-muted"><i class="fas fa-spinner fa-spin mr-1"></i>Checking the university\\'s own pages...</p>'}</div>
+                    ${c ? `<div class="box"><h2 class="mb-2 text-xl font-bold">Getting in</h2><dl class="kv">${Object.entries(c.entry).filter(([, v]) => v).map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('') || '<dd>Not listed</dd>'}</dl></div>` : ''}
+                    ${p.university.price_level ? `<div class="box"><h2 class="mb-2 text-xl font-bold">Cost of living</h2><p class="text-sm">Everyday costs in ${esc(p.university.country)} run at <b>${Math.round(p.university.price_level)}%</b> of US levels (World Bank).</p></div>` : ''}
+                </div>
+            </div>`;
+        if (!(c && (c.tuition || c.total)) && /^I\d+$/.test(uid)) feeLookup(p);
+    }
+
+    async function feeLookup(p) {
+        const box = document.getElementById('fee-box');
+        try {
+            const r = await (await fetch('/api/fees/lookup?uni_id=' + uid)).json();
+            if (r.found && r.items.length) {
+                box.innerHTML = '<h2 class="mb-2 text-xl font-bold">Fees</h2>' + r.items.map((i) => `<div class="mb-3"><p class="text-2xl font-semibold" style="font-family:var(--uc-display)">${money(i.amount, i.currency)} <span class="text-sm font-normal text-muted">${esc(i.period)}</span></p><p class="text-sm">${esc(i.label)}</p>${i.snippet ? `<p class="mt-1 text-xs text-muted">&ldquo;${esc(i.snippet)}&rdquo;</p>` : ''}<a class="text-xs font-semibold" href="${esc(i.source_url)}" target="_blank" rel="noopener">${esc(i.source)}</a></div>`).join('') + '<p class="text-xs text-muted">Read from the source shown. Check the page for the programme you want.</p>';
+            } else if (r.tuition_free) {
+                box.innerHTML = '<h2 class="mb-2 text-xl font-bold">Fees</h2><p class="text-sm">Their website says tuition is free. There may still be a small semester contribution.</p>' + (r.website ? `<a class="text-sm font-semibold" href="${esc(r.website)}" target="_blank" rel="noopener">Check the website</a>` : '');
+            } else {
+                box.innerHTML = `<h2 class="mb-2 text-xl font-bold">Fees</h2><p class="text-sm text-muted">${esc(r.note || 'No fee figures were found online.')}</p>${r.website ? `<a class="mt-2 inline-block text-sm font-semibold" href="${esc(r.website)}" target="_blank" rel="noopener">Look on their website</a>` : ''}<p class="mt-2 text-xs text-muted">Checked ${esc(r.checked_at || '')}.</p>`;
+            }
+        } catch (e) { box.innerHTML = '<h2 class="mb-2 text-xl font-bold">Fees</h2><p class="text-sm text-muted">Could not check fees right now.</p>'; }
+    }
+
+    async function gallery() {
+        try {
+            const res = await fetch(`/api/university/${uid}/gallery`); const d = await res.json();
+            if (!res.ok) throw new Error(d.error || 'No photos');
+            if (!d.photos.length) { body.innerHTML = '<div class="box text-center text-muted"><i class="far fa-image mb-2 text-3xl"></i><p>No openly licensed photos of this campus were found.</p></div>'; return; }
+            body.innerHTML = `<div class="grid-ph">${d.photos.map((p, i) => `<button type="button" data-i="${i}" aria-label="Open photo: ${esc(p.title)}"><img src="${esc(p.thumb)}" alt="${esc(p.title)}" loading="lazy"></button>`).join('')}</div><p class="mt-3 text-xs text-muted">Photos from Wikimedia Commons, each under its own open licence. Open a photo to see who took it.</p>`;
+            const lb = document.getElementById('lightbox'), img = lb.querySelector('img'), cap = lb.querySelector('figcaption');
+            body.querySelectorAll('[data-i]').forEach((b) => b.addEventListener('click', () => { const p = d.photos[b.dataset.i]; img.src = p.thumb; img.alt = p.title; cap.innerHTML = `${esc(p.title)} &middot; ${esc(p.author)} &middot; ${esc(p.license)} &middot; <a href="${esc(p.page)}" target="_blank" rel="noopener" style="color:#7dd3fc">source</a>`; lb.hidden = false; }));
+            lb.addEventListener('click', (e) => { if (e.target === lb || e.target.classList.contains('lb-x')) lb.hidden = true; });
+            document.addEventListener('keydown', (e) => { if (e.key === 'Escape') lb.hidden = true; });
+        } catch (e) { body.innerHTML = `<div class="box text-center text-muted"><p>${esc(e.message)}</p></div>`; }
+    }
+
+    function perks(p) {
+        const c = p.costs;
+        body.innerHTML = p.perks.length ? `<div class="two"><div class="box">${p.perks.map((k) => `<div class="perk"><i class="fas ${k.icon}"></i><div><b>${esc(k.label)}</b><p class="mt-1 text-sm">${esc(k.text)}</p></div></div>`).join('')}</div>
+            <div class="space-y-6">${c ? `<div class="box"><h2 class="mb-2 text-xl font-bold">At a glance</h2><dl class="kv">${Object.entries(c.about).filter(([, v]) => v).map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl></div>` : ''}</div></div>`
+            : `<div class="box"><h2 class="mb-2 text-xl font-bold">Perks and services</h2><p class="text-sm text-muted">This university has not published its student services in the data we use. ${p.university.website ? `<a href="${esc(p.university.website)}" target="_blank" rel="noopener" class="font-semibold">Look on their website</a>.` : ''}</p>
+            ${p.wikipedia && p.wikipedia.url ? `<p class="mt-2 text-sm">You can also read about its campus and student life on <a href="${esc(p.wikipedia.url)}" target="_blank" rel="noopener" class="font-semibold">Wikipedia</a>.</p>` : ''}</div>`;
+    }
+
+    (async function () {
+        if (tab === 'gallery') return gallery();
+        if (tab === 'nearby') {
+            const lat = parseFloat(root.dataset.lat), lon = parseFloat(root.dataset.lon);
+            body.innerHTML = Number.isFinite(lat) && Number.isFinite(lon) ? '' : '<div class="box text-muted">We do not have map coordinates for this university.</div>';
+            if (Number.isFinite(lat) && Number.isFinite(lon)) window.initPlaces(lat, lon, root.dataset.name);
+            return;
+        }
+        try {
+            const res = await fetch(`/api/university/${uid}/profile`); const p = await res.json();
+            if (!res.ok) throw new Error(p.error || 'Could not load this university');
+            tab === 'perks' ? perks(p) : overview(p);
+        } catch (e) { body.innerHTML = `<div class="box text-center text-muted">${esc(e.message)}</div>`; }
+    })();
+})();
+</script>
+{% endblock %}

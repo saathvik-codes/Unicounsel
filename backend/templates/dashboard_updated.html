@@ -56,16 +56,6 @@
                         <i class="fas fa-award w-5 mr-3"></i>
                         <span>Scholarship Finder</span>
                     </a>
-                    
-                    <a href="/accommodation" class="flex items-center px-4 py-3 rounded-lg hover:bg-primary/10 text-text transition-colors">
-                        <i class="fas fa-bed w-5 mr-3"></i>
-                        <span>Accommodation</span>
-                    </a>
-                    
-                    <a href="/resume-builder" class="flex items-center px-4 py-3 rounded-lg hover:bg-primary/10 text-text transition-colors">
-                        <i class="fas fa-file-alt w-5 mr-3"></i>
-                        <span>Resume Builder</span>
-                    </a>
                 </div>
                 
                 <div class="pt-4 mt-4 border-t border-border">
@@ -211,7 +201,7 @@
                 <div>
                     <h2 class="text-xl font-bold">Leading universities in ${esc(c.country)}</h2>
                     <p class="mb-3 text-sm text-muted">${c.total.toLocaleString()} universities listed live from OpenAlex, ranked by research output.${c.price_level ? ` Everyday costs there run at ${Math.round(c.price_level)}% of US levels (World Bank).` : ''} Tuition and scholarships are not in open data, so check each website.</p>
-                    <ul class="grid gap-3 sm:grid-cols-2">${c.universities.map((u) => `<li class="rounded-xl border border-border bg-card p-4"><b class="block font-semibold">${esc(u.name)}</b><span class="text-sm text-muted">${esc(u.city)}${u.city ? ' &middot; ' : ''}${u.papers.toLocaleString()} papers</span>${u.website ? `<a class="mt-2 block text-sm font-semibold text-primary" href="${esc(u.website)}" target="_blank" rel="noopener">Visit website</a>` : ''}</li>`).join('')}</ul>
+                    <ul class="grid gap-3 sm:grid-cols-2">${c.universities.map((u) => `<li class="rounded-xl border border-border bg-card p-4"><a href="/university/${esc(u.id)}" class="block font-semibold text-ink hover:underline">${esc(u.name)}</a><span class="text-sm text-muted">${esc(u.city)}${u.city ? ' &middot; ' : ''}${u.papers.toLocaleString()} papers</span><a class="mt-2 inline-block text-sm font-semibold text-primary" href="/university/${esc(u.id)}">Photos, fees and what is nearby</a></li>`).join('')}</ul>
                 </div>`).join('');
 
             box.innerHTML = d.top_matches.length ? d.top_matches.map((m) => {
@@ -226,7 +216,7 @@
                     </div>
                     <div class="flex items-center gap-2">
                         <button type="button" onclick="toggleFavorite('${esc(m.id)}')" aria-pressed="${m.is_favorite}" aria-label="${m.is_favorite ? 'Remove from saved' : 'Save'} ${esc(m.name)}" class="grid h-10 w-10 place-items-center rounded-lg border border-border hover:bg-primary/10"><i class="${m.is_favorite ? 'fas text-red-500' : 'far'} fa-heart"></i></button>
-                        ${m.website ? `<a href="${esc(m.website)}" target="_blank" rel="noopener" class="btn-primary text-sm whitespace-nowrap">Visit website</a>` : ''}
+                        <a href="/university/${esc(m.id)}" class="btn-primary text-sm whitespace-nowrap">View details</a>
                     </div>
                 </article>`;
             }).join('') : `<div class="py-12 text-center text-muted"><i class="fas fa-university mb-3 text-3xl"></i><p>No matches yet. Answer the profile questions and they will appear here.</p><a href="/onboarding" class="btn-primary mt-4 inline-block">Start the questions</a></div>`;

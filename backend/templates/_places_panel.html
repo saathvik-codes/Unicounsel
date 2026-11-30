@@ -1,0 +1,96 @@
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+    .pp { display: grid; gap: 1rem; }
+    .pp-bar { display: flex; flex-wrap: wrap; gap: .5rem .75rem; align-items: center; }
+    .pp-chip { display: inline-flex; align-items: center; gap: .45rem; min-height: 2.4rem; padding: .35rem .9rem; border: 1px solid #cbd5e1; border-radius: 999px; background: #fff; font-weight: 600; font-size: .88rem; cursor: pointer; }
+    .pp-chip[aria-pressed="true"] { background: rgba(14,116,144,.1); border-color: #0e7490; color: #155e75; }
+    .pp-body { display: grid; gap: 1rem; }
+    @media (min-width: 1000px) { .pp-body { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); } }
+    #pp-map { height: min(70vh, 34rem); min-height: 20rem; border: 1px solid #e2e8f0; border-radius: 12px; z-index: 0; }
+    .pp-list { max-height: min(70vh, 34rem); overflow-y: auto; border: 1px solid #e2e8f0; border-radius: 12px; background: #fff; }
+    .pp-item { display: grid; grid-template-columns: 2.2rem 1fr auto; gap: .75rem; padding: .8rem 1rem; border-bottom: 1px solid #e2e8f0; cursor: pointer; }
+    .pp-item:last-child { border-bottom: 0; }
+    .pp-item:hover, .pp-item[aria-current="true"] { background: #f1f5f9; }
+    .pp-ico { display: grid; place-items: center; width: 2.2rem; height: 2.2rem; border-radius: 10px; background: #e0f2f7; color: #0e7490; }
+    .pp-meta { font-size: .82rem; color: #475569; }
+    .pp-badge { display: inline-block; padding: .1rem .55rem; border-radius: 999px; font-size: .72rem; font-weight: 700; white-space: nowrap; }
+    .sf-yes { background: #d1fae5; color: #065f46; } .sf-limited { background: #fef3c7; color: #92400e; } .sf-no { background: #fee2e2; color: #991b1b; } .sf-unknown { background: #e2e8f0; color: #475569; }
+    .pp-summary { display: flex; flex-wrap: wrap; gap: .5rem 1.25rem; font-size: .88rem; color: #475569; }
+</style>
+<div class="pp" id="pp" hidden>
+    <div class="pp-bar" id="pp-cats" role="group" aria-label="What to show"></div>
+    <div class="pp-bar">
+        <label class="text-sm font-semibold" for="pp-radius">Within</label>
+        <select id="pp-radius"><option value="600">600 m</option><option value="1200" selected>1.2 km</option><option value="2000">2 km</option><option value="3000">3 km</option></select>
+        <button type="button" class="pp-chip" id="pp-sf" aria-pressed="false"><i class="fas fa-wheelchair"></i>Step-free access only</button>
+        <span id="pp-status" class="text-sm text-muted" role="status"></span>
+    </div>
+    <div class="pp-summary" id="pp-summary"></div>
+    <div class="pp-body">
+        <div id="pp-map" role="application" aria-label="Map of places near the campus"></div>
+        <div class="pp-list" id="pp-list"></div>
+    </div>
+    <p class="text-xs text-muted">Places and accessibility details come from OpenStreetMap contributors. "Not mapped" means nobody has recorded step-free access there yet, not that it is inaccessible.</p>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+(function () {
+    const CATS = { restaurants: ['Restaurants', 'fa-utensils'], cafes: ['Cafes', 'fa-mug-hot'], groceries: ['Groceries', 'fa-basket-shopping'], transport: ['Transport', 'fa-bus'], health: ['Health', 'fa-kit-medical'], study: ['Libraries', 'fa-book-open'], toilets: ['Toilets', 'fa-restroom'] };
+    const SF = { yes: ['Step-free', 'sf-yes'], limited: ['Partly step-free', 'sf-limited'], no: ['Not step-free', 'sf-no'], unknown: ['Not mapped', 'sf-unknown'] };
+    const COLOR = { yes: '#059669', limited: '#d97706', no: '#dc2626', unknown: '#64748b' };
+    const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const fmt = (m) => (m < 1000 ? m + ' m' : (m / 1000).toFixed(1) + ' km');
+    let map, layer, center, name, active = new Set(['restaurants', 'cafes', 'transport']), stepFree = false, data = null, markers = {};
+
+    const root = document.getElementById('pp');
+    const catBox = document.getElementById('pp-cats');
+    catBox.innerHTML = Object.entries(CATS).map(([k, [label, icon]]) => `<button type="button" class="pp-chip" data-cat="${k}" aria-pressed="${active.has(k)}"><i class="fas ${icon}"></i>${label}</button>`).join('');
+    catBox.addEventListener('click', (e) => { const b = e.target.closest('[data-cat]'); if (!b) return; const k = b.dataset.cat; active.has(k) ? active.delete(k) : active.add(k); b.setAttribute('aria-pressed', active.has(k)); if (!active.size) { active.add(k); b.setAttribute('aria-pressed', 'true'); } load(); });
+    document.getElementById('pp-radius').addEventListener('change', load);
+    document.getElementById('pp-sf').addEventListener('click', (e) => { stepFree = !stepFree; e.currentTarget.setAttribute('aria-pressed', stepFree); render(); });
+
+    async function load() {
+        if (!center) return;
+        const status = document.getElementById('pp-status'); status.textContent = 'Looking up places...';
+        try {
+            const res = await fetch(`/api/places?lat=${center[0]}&lon=${center[1]}&radius=${document.getElementById('pp-radius').value}&categories=${[...active].join(',')}`);
+            const body = await res.json();
+            if (!res.ok) throw new Error(body.error || 'The map service is busy');
+            data = body; status.textContent = ''; render();
+        } catch (err) { status.textContent = err.message + '. Try again in a moment.'; }
+    }
+
+    function render() {
+        if (!data) return;
+        const list = data.places.filter((p) => !stepFree || p.step_free === 'yes' || p.step_free === 'limited');
+        const a = data.accessibility;
+        document.getElementById('pp-summary').innerHTML = `<span><b>${data.places.length}</b> places found</span><span><span class="pp-badge sf-yes">Step-free</span> ${a.yes}</span><span><span class="pp-badge sf-limited">Partly</span> ${a.limited}</span><span><span class="pp-badge sf-no">Not step-free</span> ${a.no}</span><span><span class="pp-badge sf-unknown">Not mapped</span> ${a.unknown}</span>`;
+        layer.clearLayers(); markers = {};
+        L.circleMarker(center, { radius: 9, color: '#0e7490', fillColor: '#0e7490', fillOpacity: .9 }).bindTooltip(name || 'Campus', { permanent: false }).addTo(layer);
+        list.forEach((p) => {
+            const m = L.circleMarker([p.lat, p.lon], { radius: 6, color: '#fff', weight: 1.5, fillColor: COLOR[p.step_free], fillOpacity: .95 }).bindPopup(`<b>${esc(p.name)}</b><br>${esc(CATS[p.category][0])} &middot; ${fmt(p.distance_m)}<br>${SF[p.step_free][0]}`).addTo(layer);
+            markers[p.id] = m;
+        });
+        document.getElementById('pp-list').innerHTML = list.length ? list.map((p) => `
+            <div class="pp-item" data-id="${esc(p.id)}" tabindex="0">
+                <span class="pp-ico"><i class="fas ${CATS[p.category][1]}"></i></span>
+                <div><b>${esc(p.name)}</b><div class="pp-meta">${esc(CATS[p.category][0])}${p.cuisine ? ' &middot; ' + esc(p.cuisine) : ''}${p.address ? ' &middot; ' + esc(p.address) : ''}</div>
+                ${p.hours ? `<div class="pp-meta"><i class="far fa-clock"></i> ${esc(p.hours)}</div>` : ''}
+                ${p.website ? `<a class="pp-meta" href="${esc(p.website)}" target="_blank" rel="noopener">Website</a>` : ''}</div>
+                <div class="text-right"><div class="pp-meta">${fmt(p.distance_m)}</div><span class="pp-badge ${SF[p.step_free][1]}">${SF[p.step_free][0]}</span></div>
+            </div>`).join('') : '<p class="p-6 text-center text-muted">Nothing found here. Try a wider radius or another category.</p>';
+    }
+    document.getElementById('pp-list').addEventListener('click', (e) => { const it = e.target.closest('.pp-item'); if (!it || e.target.closest('a')) return; const m = markers[it.dataset.id]; if (m) { map.setView(m.getLatLng(), Math.max(map.getZoom(), 16)); m.openPopup(); } });
+
+    window.initPlaces = function (lat, lon, label) {
+        center = [lat, lon]; name = label; root.hidden = false;
+        if (!map) {
+            map = L.map('pp-map').setView(center, 15);
+            L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap contributors' }).addTo(map);
+            layer = L.layerGroup().addTo(map);
+        } else map.setView(center, 15);
+        setTimeout(() => map.invalidateSize(), 50);
+        load();
+    };
+})();
+</script>
