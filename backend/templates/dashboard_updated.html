@@ -105,7 +105,6 @@
                 <a href="/perfect-matches" class="btn-primary text-sm">See all matches <i class="fas fa-arrow-right ml-2"></i></a>
             </header>
 
-            <p id="dash-note" class="hidden rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900"></p>
 
             <dl class="grid grid-cols-2 gap-x-8 gap-y-5 lg:grid-cols-5" id="dash-stats">
                 <div class="dash-stat"><dt>Matched universities</dt><dd data-k="matches">-</dd></div>
@@ -116,11 +115,14 @@
             </dl>
 
             <div class="grid gap-8 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
-                <section aria-labelledby="top-h">
+                <section aria-labelledby="top-h" class="space-y-8">
+                    <div>
                     <h2 id="top-h" class="mb-3 text-xl font-bold">Your top matches</h2>
                     <div id="top-matches-container" class="divide-y divide-border rounded-xl border border-border bg-card">
                         <div class="py-12 text-center text-muted"><i class="fas fa-spinner fa-spin mb-3 text-3xl text-primary"></i><p>Loading your top matches...</p></div>
                     </div>
+                    </div>
+                    <div id="dash-live" class="space-y-6"></div>
                 </section>
 
                 <div class="space-y-8">
@@ -199,11 +201,12 @@
                 ? `${d.stats.matches.toLocaleString()} universities match your profile, ${d.stats.strong.toLocaleString()} of them strongly.`
                 : 'Finish the profile questions to see matches picked for you.';
 
-            const note = document.getElementById('dash-note');
-            if (d.coverage.missing.length) {
-                note.textContent = `We do not have ${d.coverage.missing.join(', ')} in our data yet, so these matches come from ${d.coverage.countries.join(' and ')}.`;
-                note.classList.remove('hidden');
-            } else note.classList.add('hidden');
+            document.getElementById('dash-live').innerHTML = d.live_countries.map((c) => `
+                <div>
+                    <h2 class="text-xl font-bold">Leading universities in ${esc(c.country)}</h2>
+                    <p class="mb-3 text-sm text-muted">${c.total.toLocaleString()} universities listed live from OpenAlex, ranked by research output.${c.price_level ? ` Everyday costs there run at ${Math.round(c.price_level)}% of US levels (World Bank).` : ''} Tuition and scholarships are not in open data, so check each website.</p>
+                    <ul class="grid gap-3 sm:grid-cols-2">${c.universities.map((u) => `<li class="rounded-xl border border-border bg-card p-4"><b class="block font-semibold">${esc(u.name)}</b><span class="text-sm text-muted">${esc(u.city)}${u.city ? ' &middot; ' : ''}${u.papers.toLocaleString()} papers</span>${u.website ? `<a class="mt-2 block text-sm font-semibold text-primary" href="${esc(u.website)}" target="_blank" rel="noopener">Visit website</a>` : ''}</li>`).join('')}</ul>
+                </div>`).join('');
 
             box.innerHTML = d.top_matches.length ? d.top_matches.map((m) => {
                 const tone = m.match_score >= 90 ? 'bg-emerald-100 text-emerald-800' : m.match_score >= 80 ? 'bg-cyan-100 text-cyan-800' : m.match_score >= 70 ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-700';

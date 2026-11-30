@@ -1010,6 +1010,16 @@ def dashboard_overview():
     for r in unique:
         by_country[r.get('country') or 'Other'] = by_country.get(r.get('country') or 'Other', 0) + 1
     answers = get_onboarding_answers(user_id) or {}
+    # Countries we hold fees and scholarships for are matched above. For the rest, list leading universities live from OpenAlex.
+    aliases = {'usa': 'US', 'united states': 'US', 'us': 'US', 'america': 'US', 'uk': 'GB', 'united kingdom': 'GB', 'england': 'GB', 'uae': 'AE'}
+    live_countries = live_data.countries()
+    live_picks = []
+    for wanted in [c for c in matcher._list(answers.get('question_1_preferred_countries')) if c.lower() not in {x.lower() for x in covered}][:4]:
+        code = aliases.get(wanted.lower()) or next((c['code'] for c in live_countries if c['name'].lower() == wanted.lower()), None)
+        found = live_data.universities(country=code, per_page=6) if code else None
+        if found and found.get('results'):
+            live_picks.append({'country': wanted, 'code': code, 'total': found.get('total', 0), 'price_level': found['results'][0].get('price_level'),
+                               'universities': [{'id': u.get('id'), 'name': u.get('name'), 'city': u.get('city') or '', 'website': u.get('website') or '', 'papers': u.get('papers') or 0} for u in found['results']]})
     user = get_user_by_id(user_id) or {}
     favorites, shortlisted = len(favorite_ids), sum(1 for r in unique if r.get('is_shortlisted'))
     strong = sum(1 for r in unique if float(r.get('match_score') or 0) >= 80)
@@ -1030,6 +1040,7 @@ def dashboard_overview():
             'with_scholarships': sum(1 for r in unique if str(r.get('scholarships') or '').strip()),
         },
         'coverage': {'countries': covered, 'missing': [c for c in matcher._list(answers.get('question_1_preferred_countries')) if c.lower() not in {x.lower() for x in covered}]},
+        'live_countries': live_picks,
         'top_matches': [card(r) for r in unique[:5]],
         'by_country': sorted(({'country': k, 'count': v} for k, v in by_country.items()), key=lambda x: -x['count'])[:6],
         'next_steps': [

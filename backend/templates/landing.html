@@ -45,9 +45,9 @@
                     <a class="btn btn-quiet btn-lg" href="#how">See how it works</a>
                 </div>
                 <dl class="facts">
-                    <div><dt>Universities</dt><dd>{{ '{:,}'.format(site_counts.searchable) }}</dd></div>
-                    <div><dt>Courses listed</dt><dd>{{ '{:,}'.format(stats.courses) }}</dd></div>
-                    <div><dt>Countries</dt><dd>{{ stats.countries }}</dd></div>
+                    <div><dt>Universities worldwide</dt><dd>{{ '{:,}'.format(site_counts.universities) }}</dd></div>
+                    <div><dt>Countries</dt><dd>{{ site_counts.countries }}</dd></div>
+                    <div><dt>With fees and scholarships</dt><dd>{{ '{:,}'.format(site_counts.searchable) }}</dd></div>
                 </dl>
             </div>
             <img class="hero-art" src="{{ url_for('static', filename='illustrations/uc-hero.webp') }}" alt="Drawing of university buildings from several countries, joined by a flight path" width="720" height="560">
