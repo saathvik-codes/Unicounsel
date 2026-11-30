@@ -1,22 +1,19 @@
 #!/usr/bin/env python3
-"""
-CSV Data Service - Fallback when SQLite database is unavailable
-Provides data fetching from CSV files as a backup mechanism
-"""
+"""University store: reads universities from the database and scores matches against a student's answers."""
 
-import csv
-import os
 import json
-from pathlib import Path
+import time
 
-class CSVDataService:
-    """Service to read data from CSV files when database is unavailable"""
+from db_config import get_db_connection
+
+CACHE_SECONDS = 300
+
+class UniversityStore:
+    """Database-backed university data and match scoring"""
     
     def __init__(self):
-        self.base_dir = Path(__file__).parent
-        self.data_dir = self.base_dir / 'data'
-        self.parent_data_dir = self.base_dir.parent / 'data'
         self._universities_cache = None
+        self._loaded_at = 0.0
     
     def _parse_cost_str(self, cost_str):
         """Parse a cost string like 'AUD $40000-60000' into a float (average of range)."""
@@ -75,141 +72,40 @@ class CSVDataService:
         except:
             return None
     
-    def _load_universities_from_csv(self):
-        """Load universities from all CSV files in the data folder"""
-        if self._universities_cache is not None:
+    def _load_universities(self):
+        """Universities come from the database (TiDB), cached for a few minutes. There is no file fallback."""
+        now = time.time()
+        if self._universities_cache is not None and now - self._loaded_at < CACHE_SECONDS:
             return self._universities_cache
-        
-        universities = []
-        idx_counter = 1
-        
-        # Find all CSV files in both data directories
-        csv_files = []
-        if self.parent_data_dir.exists():
-            csv_files.extend(list(self.parent_data_dir.glob('*_final.csv')))
-            print(f"Found {len(list(self.parent_data_dir.glob('*_final.csv')))} CSV file(s) in parent data folder")
-        if self.data_dir.exists():
-            csv_files.extend(list(self.data_dir.glob('*.csv')))
-            print(f"Found {len(list(self.data_dir.glob('*.csv')))} CSV file(s) in local data folder")
-        
-        if not csv_files:
-            print(f"No CSV files found in {self.data_dir} or {self.parent_data_dir}")
-            return universities
-        
-        print(f"Total: {len(csv_files)} CSV file(s) to process")
-        
-        # Load from each CSV file
-        for csv_path in csv_files:
+        conn = get_db_connection()
+        if conn is None:
+            print("University store: the database is unavailable")
+            return self._universities_cache or []
+        try:
+            cur = conn.cursor()
+            cur.execute("SELECT * FROM universities ORDER BY id")
+            rows = [dict(r) for r in cur.fetchall()]
+        except Exception as exc:
+            print(f"University store: query failed: {exc}")
+            return self._universities_cache or []
+        finally:
             try:
-                print(f"Loading from {csv_path.name}...")
-                with open(csv_path, 'r', encoding='utf-8') as f:
-                    reader = csv.DictReader(f)
-                    for row in reader:
-                        # Check if this CSV has the detailed format (australia_courses_clean_final.csv)
-                        if 'University ID' in row and 'University Name' in row:
-                            university = {
-                                'id': idx_counter,
-                                'university_id': row.get('University ID', ''),
-                                'university_name': row.get('University Name', ''),
-                                'official_website': row.get('Official Website', ''),
-                                'email_inquiry': row.get('Email (Inquiry)', ''),
-                                'phone_number': row.get('Phone Number', ''),
-                                'address': row.get('Address', ''),
-                                'country': row.get('Country', ''),
-                                'state': row.get('State', ''),
-                                'city': row.get('City', ''),
-                                'zip_code': row.get('Zip Code', ''),
-                                'latitude': self._parse_float(row.get('Latitude')),
-                                'longitude': self._parse_float(row.get('Longitude')),
-                                'campus_type': row.get('Campus Type', ''),
-                                'established': row.get('Established', ''),
-                                'duration_undergraduation_course': row.get('duration of undergraduation course', ''),
-                                'duration_postgraduation_course': row.get('duration of postgraduation course', ''),
-                                'duration_phd_course': row.get('duration of phd course', ''),
-                                'duration_diploma_course': row.get('duration of diploma course', ''),
-                                'duration_online_course': row.get('duration of online course', ''),
-                                'admission_req': row.get('Admission Req', ''),
-                                'cgpa': row.get('CGPA', ''),
-                                'ielts': row.get('IELTS', ''),
-                                'sat_gre_gmat': row.get('SAT/GRE/GMAT', ''),
-                                'deadline_sem1': row.get('Deadline (Sem 1)', ''),
-                                'academic_calendar': row.get('Academic Calendar', ''),
-                                'medium': row.get('Medium', ''),
-                                'tuition_fee_annual': row.get('Tuition Fee (Annual)', ''),
-                                'living_cost_annual': row.get('Living Cost (Annual)', ''),
-                                'total_estimated_cost': row.get('Total Estimated Cost', ''),
-                                'scholarships': row.get('Scholarships', ''),
-                                'intl_services': row.get('Intl Services', ''),
-                                'accommodation': row.get('Accommodation', ''),
-                                'airport_pickup': row.get('Airport Pickup', ''),
-                                'pre_arrival': row.get('Pre-arrival', ''),
-                                'documents_required': row.get('Documents Required', ''),
-                                'image_url': row.get('Image URL', ''),
-                                'program_level': row.get('Program Level', ''),
-                                'course': row.get('Course', '')
-                            }
-                        else:
-                            # Basic CSV format fallback
-                            university = {
-                                'id': idx_counter,
-                                'university_id': row.get('University ID', ''),
-                                'university_name': row.get('University Name', '') or row.get('University name', '') or row.get('name', ''),
-                                'official_website': row.get('Official Website', '') or row.get('URL', '') or row.get('website', ''),
-                                'email_inquiry': row.get('Email (Inquiry)', '') or row.get('email', ''),
-                                'phone_number': row.get('Phone Number', '') or row.get('phone', ''),
-                                'address': row.get('Address', '') or row.get('address', ''),
-                                'country': row.get('Country', '') or row.get('country', ''),
-                                'state': row.get('State', '') or row.get('state', ''),
-                                'city': row.get('City', '') or row.get('city', ''),
-                                'zip_code': row.get('Zip Code', '') or row.get('zip_code', ''),
-                                'latitude': self._parse_float(row.get('Latitude') or row.get('latitude')),
-                                'longitude': self._parse_float(row.get('Longitude') or row.get('longitude')),
-                                'campus_type': row.get('Campus Type', ''),
-                                'established': row.get('Established', ''),
-                                'duration_undergraduation_course': row.get('duration of undergraduation course', ''),
-                                'duration_postgraduation_course': row.get('duration of postgraduation course', ''),
-                                'duration_phd_course': row.get('duration of phd course', ''),
-                                'duration_diploma_course': row.get('duration of diploma course', ''),
-                                'duration_online_course': row.get('duration of online course', ''),
-                                'admission_req': row.get('Admission Req', ''),
-                                'cgpa': row.get('CGPA', ''),
-                                'ielts': row.get('IELTS', ''),
-                                'sat_gre_gmat': row.get('SAT/GRE/GMAT', ''),
-                                'deadline_sem1': row.get('Deadline (Sem 1)', ''),
-                                'academic_calendar': row.get('Academic Calendar', ''),
-                                'medium': row.get('Medium', ''),
-                                'tuition_fee_annual': row.get('Tuition Fee (Annual)', ''),
-                                'living_cost_annual': row.get('Living Cost (Annual)', ''),
-                                'total_estimated_cost': row.get('Total Estimated Cost', ''),
-                                'scholarships': row.get('Scholarships', ''),
-                                'intl_services': row.get('Intl Services', ''),
-                                'accommodation': row.get('Accommodation', ''),
-                                'airport_pickup': row.get('Airport Pickup', ''),
-                                'pre_arrival': row.get('Pre-arrival', ''),
-                                'documents_required': row.get('Documents Required', ''),
-                                'image_url': row.get('Image URL', ''),
-                                'program_level': row.get('Program Level', ''),
-                                'course': row.get('Course', '')
-                            }
-                        
-                        universities.append(university)
-                        idx_counter += 1
-                
-                print(f"  Loaded universities from {csv_path.name}")
-            except Exception as e:
-                print(f"Error reading CSV {csv_path.name}: {e}")
-        
-        print(f"Total loaded: {len(universities)} universities from CSV files")
-        self._universities_cache = universities
-        return universities
-    
+                conn.close()
+            except Exception:
+                pass
+        for row in rows:
+            row['latitude'] = self._parse_float(row.get('latitude'))
+            row['longitude'] = self._parse_float(row.get('longitude'))
+        self._universities_cache, self._loaded_at = rows, now
+        return rows
+
     def get_all_universities(self):
         """Get all universities from CSV"""
-        return self._load_universities_from_csv()
+        return self._load_universities()
     
     def get_countries(self):
         """Get unique countries from universities"""
-        universities = self._load_universities_from_csv()
+        universities = self._load_universities()
         countries = set()
         for uni in universities:
             country = uni.get('country')
@@ -219,7 +115,7 @@ class CSVDataService:
     
     def search_universities(self, filters=None):
         """Search universities with filters"""
-        universities = self._load_universities_from_csv()
+        universities = self._load_universities()
         
         if not filters:
             return universities
@@ -250,12 +146,12 @@ class CSVDataService:
         
         return filtered
     
-    def calculate_matches_from_csv(self, user_answers, parse_cost_func=None):
+    def calculate_matches(self, user_answers, parse_cost_func=None):
         """Calculate matches directly from CSV data based on user onboarding answers"""
         if parse_cost_func is None:
             parse_cost_func = self._parse_cost_str
         
-        universities = self._load_universities_from_csv()
+        universities = self._load_universities()
         matches = []
         
         # Extract user preferences
@@ -397,5 +293,5 @@ class CSVDataService:
         final_matches.sort(key=lambda x: x['match_score'], reverse=True)
         return final_matches
 
-# Global instance
-csv_service = CSVDataService()
+# Shared instance
+uni_store = UniversityStore()

@@ -16,7 +16,7 @@ from functools import wraps
 from pathlib import Path
 from authlib.integrations.flask_client import OAuth
 from db_config import get_db_connection, create_database, create_tables
-from csv_data_service import csv_service
+from university_store import uni_store
 import live_data
 
 load_dotenv()
@@ -72,10 +72,10 @@ with app.app_context():
             conn.close()
             print(f"Database initialized with {count} universities")
         else:
-            print("Warning: Could not connect to database. Using CSV fallback.")
+            print("Warning: Could not connect to database. Using the university store.")
     except Exception as e:
         print(f"Warning: Error initializing database: {e}")
-        print("App will use CSV fallback for data operations.")
+        print("App will use the university store for data operations.")
 
 def hash_password(password):
     """Salted, slow hash (Werkzeug's scrypt-backed PBKDF2) — SHA-256 alone is
@@ -195,12 +195,12 @@ def parse_cost_str(cost_str):
 # ============ Authentication Routes ============
 
 def site_counts():
-    """Headline numbers for public pages, from the live OpenAlex totals (falls back to the bundled CSV)."""
+    """Headline numbers for public pages, from the live OpenAlex totals ."""
     t = live_data.totals()
     if t['universities']:
         return t
     try:
-        return {'universities': len(csv_service.get_all_universities()), 'countries': len(csv_service.get_countries())}
+        return {'universities': len(uni_store.get_all_universities()), 'countries': len(uni_store.get_countries())}
     except Exception as exc:
         print(f"site_counts failed: {exc}")
         return {'universities': 0, 'countries': 0}
@@ -501,11 +501,11 @@ def onboarding():
 @app.route('/api/filters', methods=['GET'])
 @login_required
 def get_filter_data():
-    """Return filter options (countries, budget range) using DB if available, else CSV fallback."""
+    """Return filter options (countries, budget range) using DB if available, else the university store."""
     try:
-        # Prefer CSV service for consistent filter extraction
-        countries = [c['name'] for c in live_data.countries()] or csv_service.get_countries() or []
-        universities = csv_service.get_all_universities()
+        # Filters come from the university store
+        countries = [c['name'] for c in live_data.countries()] or uni_store.get_countries() or []
+        universities = uni_store.get_all_universities()
         costs = []
         for u in universities:
             try:
@@ -550,9 +550,9 @@ def get_filter_data():
 @app.route('/api/scholarships', methods=['GET'])
 @login_required
 def get_scholarships():
-    """Aggregate scholarship entries from CSV and return deduplicated list."""
+    """Aggregate scholarship entries from the universities and return deduplicated list."""
     try:
-        universities = csv_service.get_all_universities()
+        universities = uni_store.get_all_universities()
         seen = {}
         for u in universities:
             s = u.get('scholarships') or ''
@@ -713,7 +713,7 @@ def save_onboarding_responses():
         
         conn.commit()
         
-        # Calculate and save matches - with CSV fallback
+        # Calculate and save matches - with the university store
         calculate_and_save_matches_with_fallback(user_id, values)
         
         return jsonify({'success': True, 'message': 'Onboarding responses saved successfully'})
@@ -726,7 +726,7 @@ def save_onboarding_responses():
         conn.close()
 
 def calculate_and_save_matches_with_fallback(user_id, answers):
-    """Calculate university matches with CSV fallback"""
+    """Calculate university matches with the university store"""
     conn = get_db_connection()
     
     # Try database first
@@ -753,10 +753,10 @@ def calculate_and_save_matches_with_fallback(user_id, answers):
                 print(f"Matches calculated from database: {len(universities)} universities")
                 return
             else:
-                # Database is empty, use CSV fallback
+                # Database is empty, use the university store
                 cursor.close()
                 conn.close()
-                print("Database empty, using CSV fallback")
+                print("Database empty, using the university store")
         except Exception as e:
             print(f"Database error during match calculation: {e}")
             import traceback
@@ -767,9 +767,9 @@ def calculate_and_save_matches_with_fallback(user_id, answers):
                 except:
                     pass
     
-    # CSV Fallback
-    print("Using CSV fallback for match calculation")
-    matches = csv_service.calculate_matches_from_csv(answers, parse_cost_str)
+    # Score against the stored universities
+    print("Using the university store for match calculation")
+    matches = uni_store.calculate_matches(answers, parse_cost_str)
     
     # Try to save to database if available
     conn = get_db_connection()
@@ -828,9 +828,9 @@ def calculate_and_save_matches_with_fallback(user_id, answers):
             conn.commit()
             cursor.close()
             conn.close()
-            print(f"Saved {len(matches)} matches from CSV to database")
+            print(f"Saved {len(matches)} matches to the database")
         except Exception as e:
-            print(f"Error saving CSV matches to database: {e}")
+            print(f"Error saving matches to database: {e}")
             import traceback
             traceback.print_exc()
             if conn:
@@ -1001,7 +1001,7 @@ def perfect_matches():
 @app.route('/api/matches', methods=['GET'])
 @login_required
 def get_matches():
-    """Get matched universities with CSV fallback"""
+    """Get matched universities with the university store"""
     user_id = session['user_id']
     
     # Get filter parameters
@@ -1103,13 +1103,13 @@ def get_matches():
                 except:
                     pass
     
-    # CSV Fallback
-    print("Using CSV fallback for get_matches")
+    # Score against the stored universities
+    print("Using the university store for get_matches")
     answers = get_onboarding_answers(user_id)
     if not answers:
         return jsonify({'matches': [], 'total': 0, 'page': 1, 'per_page': per_page, 'pages': 0})
     
-    all_matches = csv_service.calculate_matches_from_csv(answers, parse_cost_str)
+    all_matches = uni_store.calculate_matches(answers, parse_cost_str)
     print(f"Found {len(all_matches)} unique matched universities (after deduplication and filtering)")
     
     # Get user favorites to mark them
@@ -1149,7 +1149,7 @@ def get_matches():
         uni = match['university']
         uni_id = uni.get('university_id') or str(uni.get('id', ''))
         results.append({
-            'id': uni_id,  # Use university_id for CSV compatibility
+            'id': uni_id,  # the university's id
             'name': uni.get('university_name') or 'University',
             'country': uni.get('country') or 'N/A',
             'city': uni.get('city') or 'N/A',
@@ -1183,7 +1183,7 @@ def dashboard():
 @app.route('/api/dashboard/stats', methods=['GET'])
 @login_required
 def get_dashboard_stats():
-    """Get dashboard statistics with CSV fallback"""
+    """Get dashboard statistics with the university store"""
     user_id = session['user_id']
     
     conn = get_db_connection()
@@ -1262,8 +1262,8 @@ def get_dashboard_stats():
                 except:
                     pass
     
-    # CSV Fallback
-    print("Using CSV fallback for dashboard stats")
+    # Score against the stored universities
+    print("Using the university store for dashboard stats")
     answers = get_onboarding_answers(user_id)
     if not answers:
         return jsonify({
@@ -1274,7 +1274,7 @@ def get_dashboard_stats():
             'top_5_matches': []
         })
     
-    all_matches = csv_service.calculate_matches_from_csv(answers, parse_cost_str)
+    all_matches = uni_store.calculate_matches(answers, parse_cost_str)
     
     total_matches = len(all_matches)
     top_matches = len([m for m in all_matches if m['match_score'] >= 80])
@@ -1303,7 +1303,7 @@ def get_dashboard_stats():
         uni = match['university']
         uni_id = uni.get('university_id') or str(uni.get('id', ''))
         top_5_formatted.append({
-            'id': uni_id,  # Use university_id for CSV compatibility
+            'id': uni_id,  # the university's id
             'name': uni.get('university_name') or 'University',
             'country': uni.get('country') or 'N/A',
             'city': uni.get('city') or 'N/A',
@@ -1443,7 +1443,7 @@ def favorites():
 @app.route('/api/favorites', methods=['GET'])
 @login_required
 def get_favorites():
-    """Get user's favorited universities from user_favorites table with CSV fallback"""
+    """Get user's favorited universities from user_favorites table with the university store"""
     user_id = session['user_id']
     
     conn = get_db_connection()
@@ -1485,7 +1485,7 @@ def get_favorites():
                 uni = dict(uni_row)
             else:
                 # Fallback to CSV
-                all_unis = csv_service.get_all_universities()
+                all_unis = uni_store.get_all_universities()
                 uni = None
                 for u in all_unis:
                     if u.get('university_id') == uni_id_str:
@@ -1557,7 +1557,7 @@ def toggle_favorite(university_id):
             university_name = uni[0]
         else:
             # Try from CSV if not in DB
-            all_unis = csv_service.get_all_universities()
+            all_unis = uni_store.get_all_universities()
             for u in all_unis:
                 if u.get('university_id') == str(university_id):
                     university_name = u.get('university_name')
@@ -1713,7 +1713,7 @@ def compare_fees():
         
         # Fallback to CSV
         if not universities or len(universities) < len(university_ids):
-            all_unis = csv_service.get_all_universities()
+            all_unis = uni_store.get_all_universities()
             for u in all_unis:
                 if u.get('university_id') == str(uni_id):
                     universities.append(u)
@@ -1980,8 +1980,8 @@ def get_nearby_places():
         conn.close()
     
     if not university:
-        # Try CSV fallback
-        all_unis = csv_service.get_all_universities()
+        # Try the university store
+        all_unis = uni_store.get_all_universities()
         for u in all_unis:
             if u.get('university_id') == str(university_id):
                 university = u
@@ -2074,7 +2074,7 @@ def get_accommodation_comparison():
             cursor.close()
         
         if not university:
-            all_unis = csv_service.get_all_universities()
+            all_unis = uni_store.get_all_universities()
             for u in all_unis:
                 if u.get('university_id') == str(uni_id):
                     university = u
@@ -2409,9 +2409,9 @@ def get_profile_stats():
         favorites_count = 0
         scholarships_with_unis = 0
     
-    # If no matches in DB, use CSV fallback
+    # If no matches in DB, use the university store
     if perfect_matches == 0 and answers:
-        all_matches = csv_service.calculate_matches_from_csv(answers, parse_cost_str)
+        all_matches = uni_store.calculate_matches(answers, parse_cost_str)
         perfect_matches = len(all_matches)
         scholarships_with_unis = len([m for m in all_matches if m['university'].get('scholarships')])
     
